@@ -185,3 +185,8 @@ details.syntax p.hl { background: #fff4f2; border-left: 3px solid #c0392b; paddi
 .miss { padding: 6px 12px; background: #fff7e6; border-bottom: 1px solid #f5d9a8; font-size: 13px; }
 .miss .link { margin-left: 8px; }
 .props .pos.tmp { background: #fff1e0; color: #b35c00; }
+/* растягиваемое звено: доли длины в правой панели и в редакторе шаблонов */
+.presets { display: flex; gap: 6px; flex-wrap: wrap; margin: 6px 0 4px; }
+.presets button { font-size: 12px; padding: 3px 8px; }
+.stretch-row { margin: 4px 0 6px 22px; padding: 6px 10px; background: #fff7ec; border: 1px solid #f2d3a8; border-radius: 8px; }
+.stretch-row .note { margin: 4px 0 0; }

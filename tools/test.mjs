@@ -153,6 +153,26 @@ console.log("Длина из шаблона и шаблон из детали:")
   V.purgeTemplate(id);
 }
 
+console.log("Растягиваемое звено (1/3–2/3):");
+{
+  const t = V.lib["duct-var"];
+  const r = V.stretchRange(t);
+  ok(t && r && Math.abs(r.min - V.lib.duct.L / 3) < 1e-9 && Math.abs(r.max - (V.lib.duct.L * 2) / 3) < 1e-9, `диапазон от ${r && r.min} до ${r && r.max} мм — треть и две трети звена ${V.lib.duct.L} мм`);
+  ok(V.clampStretch(t, 1) === r.min && V.clampStretch(t, 100) === r.max && V.clampStretch(t, 5.3) === 5.5, "длина зажимается в диапазон и прилипает к 0,5 мм");
+  ok(V.stretchRange(V.lib.duct) === null && V.clampStretch(V.lib.duct, 3) === 3, "обычное звено не тянется");
+  const el = V.makeEl("duct-var", 0, 0, 0);
+  el.L = V.clampStretch(t, 5);
+  const pb = V.geometry(el, t).ports.find((p) => p.id === "b").p;
+  ok(Math.abs(pb[0] - 5) < 1e-9 && Math.abs(pb[1]) < 1e-9, "порт «b» стоит на конце протянутого звена (5 мм)");
+  const id = V.templateFromEl(el, "Короткое 300x300", 6);
+  ok(V.lib[id] && V.lib[id].stretch && V.lib[id].L === 6, "шаблон из такого звена тоже тянется");
+  V.purgeTemplate(id);
+  const L0 = V.lib.duct.L;
+  V.lib.duct.L = 15;
+  ok(V.stretchRange(t).max === 10, "диапазон следует за длиной стандартного звена (15 мм → до 10 мм)");
+  V.lib.duct.L = L0;
+}
+
 console.log("Режимы спецификации:");
 {
   V._spec = null;

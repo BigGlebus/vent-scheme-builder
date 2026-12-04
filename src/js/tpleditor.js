@@ -58,6 +58,13 @@
         ${t.dirs === 2 ? field("L2 на листе, мм", `<input type="number" step="0.5" data-f="L2" value="${esc(t.L2 ?? 5)}">`) + field("Начало ветки", `<input type="text" data-f="pivot" value="${esc(t.pivot || "L*u")}" title="Точка, от которой отсчитывается второе направление">`) : ""}
         ${field("Направление, °", `<input type="number" step="15" data-f="dir" value="${esc(t.dir ?? "")}" placeholder="как у трассы">`)}
         <label class="chk"><input type="checkbox" data-f="chain"${t.chain ? " checked" : ""}> рисовать цепочкой (как звенья трассы)</label>
+        <label class="chk"><input type="checkbox" data-f="stretch.on"${t.stretch ? " checked" : ""}> длина тянется мышью (метка коротких узлов)</label>
+        ${t.stretch ? `<div class="stretch-row">
+          ${field("от длины шаблона", `<select data-f="stretch.ref">${Object.values(V.lib).filter((x) => +x.L > 0 && !x.stretch).map((x) => `<option value="${esc(x.id)}"${(t.stretch.ref || "duct") === x.id ? " selected" : ""}>${esc(x.name)} · ${esc(x.L)} мм</option>`).join("")}</select>`)}
+          ${field("не короче", `<input type="text" data-f="stretch.min" value="${esc(fracText(t.stretch.min ?? 1 / 3))}" placeholder="1/3" title="Доля длины выбранного шаблона: 1/3, 0.4 и т.п.">`)}
+          ${field("не длиннее", `<input type="text" data-f="stretch.max" value="${esc(fracText(t.stretch.max ?? 2 / 3))}" placeholder="2/3" title="Доля длины выбранного шаблона">`)}
+          <p class="note">${stretchText(t)}</p>
+        </div>` : ""}
       </div>
       <div>
         <label class="chk" style="margin:8px 0 10px"><input type="checkbox" data-f="spec.on"${sp.on ? " checked" : ""}> включать в спецификацию</label>
@@ -97,6 +104,14 @@
     preview();
   }
 
+  // доли для растягиваемой длины: «1/3» ⇄ 0.333…
+  const fracVal = (v) => { const m = String(v).replace(",", ".").match(/^\s*([\d.]+)\s*\/\s*([\d.]+)\s*$/); const f = m ? +m[1] / +m[2] : +String(v).replace(",", "."); return isFinite(f) ? f : 0; };
+  const fracText = (f) => { for (const [n, d] of [[1, 3], [2, 3], [1, 2], [1, 4], [3, 4]]) if (Math.abs(f - n / d) < 1e-6) return `${n}/${d}`; return String(Math.round(f * 1000) / 1000); };
+  function stretchText(t) {
+    const r = V.stretchRange(t);
+    return r ? `На листе — от ${Math.round(r.min * 10) / 10} до ${Math.round(r.max * 10) / 10} мм. Значение «L на листе» — длина в палитре и до протяжки.` : "";
+  }
+
   function readForm() {
     const t = st.cur;
     for (const el of $("#tlForm").querySelectorAll("[data-f]")) {
@@ -105,6 +120,14 @@
       if (k === "dirs") v = +v;
       if ((k === "L" || k === "L2") && v !== "") v = +v;
       if (k === "dir") v = v === "" ? undefined : +v;
+      if (k.startsWith("stretch.")) {
+        const sk = k.slice(8);
+        if (sk === "on") { if (v) t.stretch = t.stretch || { ref: "duct", min: 1 / 3, max: 2 / 3 }; else delete t.stretch; continue; }
+        if (!t.stretch) continue;
+        if (sk === "min" || sk === "max") { const f = fracVal(v); if (f > 0) t.stretch[sk] = f; continue; }
+        t.stretch[sk] = v;
+        continue;
+      }
       if (k.startsWith("spec.")) {
         t.spec = t.spec || {};
         const sk = k.slice(5);
@@ -217,11 +240,13 @@
   $("#tlForm").addEventListener("input", (e) => {
     if (!st.cur) return;
     readForm();
-    if (e.target.dataset.f === "dirs") { form(); return; }
+    if (e.target.dataset.f === "dirs" || e.target.dataset.f === "stretch.on" || e.target.dataset.f === "stretch.ref") { form(); return; }
+    const sn = $("#tlForm .stretch-row .note");
+    if (sn) sn.textContent = stretchText(st.cur);
     preview();
     $("#tlState").textContent = "Есть несохранённые изменения";
   });
-  $("#tlForm").addEventListener("change", (e) => { if (e.target.dataset.f === "dirs") { readForm(); form(); } });
+  $("#tlForm").addEventListener("change", (e) => { const f = e.target.dataset.f; if (f === "dirs" || f === "stretch.on" || f === "stretch.ref") { readForm(); form(); } });
   function setOrigin(expr) {
     $("#tlOrigin").value = expr;
     readForm();

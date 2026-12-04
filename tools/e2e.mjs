@@ -125,6 +125,15 @@ await page.$eval('#tlForm textarea[data-f="dsl"]', (el) => { el.value = "line 0 
 await page.click('[data-tact="save"]');
 const newTpl = await page.evaluate(() => Object.values(VSB.lib).find((t) => t.name === "Решётка"));
 ok(!!newTpl, "новый шаблон сохранён в библиотеку: " + (newTpl && newTpl.id));
+// своему шаблону можно включить «длина тянется мышью» и задать доли
+await page.click('#tlForm input[data-f="stretch.on"]');
+await page.waitForSelector('#tlForm input[data-f="stretch.max"]');
+await page.click('#tlForm input[data-f="stretch.max"]', { clickCount: 3 });
+await page.keyboard.type("1/2");
+const stNote = await page.$eval("#tlForm .stretch-row .note", (el) => el.textContent);
+await page.click('[data-tact="save"]');
+const stSaved = await page.evaluate((id) => VSB.lib[id].stretch, newTpl && newTpl.id);
+ok(stSaved && stSaved.ref === "duct" && Math.abs(stSaved.min - 1 / 3) < 1e-9 && stSaved.max === 0.5 && stNote.includes("от 4 до 6 мм"), "в редакторе шаблонов включается растягивание: " + JSON.stringify(stSaved) + " · " + stNote);
 await page.click("#tlClose");
 const inPal = await page.evaluate((id) => !!document.querySelector(`[data-tpl="${id}"]`), newTpl && newTpl.id);
 ok(inPal, "новый шаблон появился в палитре");
@@ -317,6 +326,38 @@ await page.$eval("#ppSaveName", (el) => { el.value = "Звено 250x250"; });
 await page.click('#props [data-act="ppSaveGo"]');
 const ns = await page.evaluate(() => { const t = Object.values(VSB.lib).find((x) => x.name === "Звено 250x250"); return t ? [VSB.ui.tool, VSB.ui.tpl === t.id, t.params.find((p) => p.k === "size").def, VSB.lib.duct.params.find((p) => p.k === "size").def] : null; });
 ok(ns && ns[0] === "place" && ns[1] && ns[2] === "250x250" && ns[3] === "600x300", "временные значения сохранены новым шаблоном и он выбран: " + JSON.stringify(ns));
+await page.keyboard.press("Escape");
+
+// 10) растягиваемое звено: длина от мыши в пределах 1/3–2/3 стандартного (12 мм → 4…8 мм)
+await page.keyboard.press("Escape");
+await page.click('#palList [data-tpl="duct-var"]');
+const svNote = await page.$eval("#props", (b) => b.textContent);
+const beforeS = await page.evaluate(() => VSB.sheet().items.length);
+await click(40, 190);
+await move(60, 190); await click(60, 190);   // далеко — упирается в 2/3 (8 мм)
+await move(50.5, 190); await click(50.5, 190); // 2,5 мм — не короче 1/3 (4 мм)
+await move(57, 190); await click(57, 190);   // 5 мм — как протянули
+await page.keyboard.press("Escape");
+await page.keyboard.press("Escape");
+const sLens = await page.evaluate((n) => VSB.sheet().items.slice(n).map((i) => [i.tpl, i.L, Math.round(i.x * 10) / 10]), beforeS);
+ok(svNote.includes("от 4 до 8 мм") && sLens.length === 3 && sLens.every((x) => x[0] === "duct-var") && sLens.map((x) => x[1]).join() === "8,4,5" && sLens[1][2] === 48 && sLens[2][2] === 52,
+  "звено тянется мышью от 4 до 8 мм, цепочка стыкуется: " + JSON.stringify(sLens));
+// выделить последнее звено, потянуть оранжевый квадрат, затем кнопки долей и поле длины
+await click(54.5, 190);
+await page.waitForSelector('#cv [data-handle="end"]');
+const hb = await page.$eval('#cv [data-handle="end"]', (h) => { const r = h.getBoundingClientRect(); return [r.x + r.width / 2, r.y + r.height / 2]; });
+const [tx7] = await at(59, 190);
+await page.mouse.move(hb[0], hb[1]); await page.mouse.down(); await page.mouse.move(tx7, hb[1], { steps: 6 }); await page.mouse.up();
+const afterHandle = await page.evaluate(() => VSB.findItem([...VSB.ui.sel][0]).L);
+await page.click('#props button[data-len="6"]');
+const afterHalf = await page.evaluate(() => VSB.findItem([...VSB.ui.sel][0]).L);
+await page.click('#props input[data-el="L"]', { clickCount: 3 });
+await page.keyboard.type("20");
+await page.keyboard.press("Tab");
+const afterField = await page.evaluate(() => VSB.findItem([...VSB.ui.sel][0]).L);
+const fieldShown = await page.$eval('#props input[data-el="L"]', (el) => el.value);
+ok(afterHandle === 7 && afterHalf === 6 && afterField === 8 && fieldShown === "8", `ручка → ${afterHandle} мм, кнопка 1/2 → ${afterHalf} мм, ввод 20 → ${afterField} мм (не длиннее 2/3)`);
+await shot("05-stretch");
 await page.keyboard.press("Escape");
 
 // пример: первый лист со спецификацией

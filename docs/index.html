@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Конструктор схем вентиляции</title>
-<meta name="version" content="0.4.0 от 2026-12-05">
+<meta name="version" content="0.5.0 от 2026-12-05">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 24 24%27%3E%3Crect width=%2724%27 height=%2724%27 rx=%275%27 fill=%27%230a84ff%27/%3E%3Cpath d=%27M4 17 L11 12.5 L11 6.5 L20 6.5%27 fill=%27none%27 stroke=%27white%27 stroke-width=%272.2%27/%3E%3C/svg%3E">
 <style>
 /* VOICE рабочий инструмент проектировщика: плотно, спокойно, без украшений
@@ -194,6 +194,11 @@ details.syntax p.hl { background: #fff4f2; border-left: 3px solid #c0392b; paddi
 .miss { padding: 6px 12px; background: #fff7e6; border-bottom: 1px solid #f5d9a8; font-size: 13px; }
 .miss .link { margin-left: 8px; }
 .props .pos.tmp { background: #fff1e0; color: #b35c00; }
+/* растягиваемое звено: доли длины в правой панели и в редакторе шаблонов */
+.presets { display: flex; gap: 6px; flex-wrap: wrap; margin: 6px 0 4px; }
+.presets button { font-size: 12px; padding: 3px 8px; }
+.stretch-row { margin: 4px 0 6px 22px; padding: 6px 10px; background: #fff7ec; border: 1px solid #f2d3a8; border-radius: 8px; }
+.stretch-row .note { margin: 4px 0 0; }
 
 </style>
 </head>
@@ -301,13 +306,14 @@ details.syntax p.hl { background: #fff4f2; border-left: 3px solid #c0392b; paddi
       <li><b>Выноска.</b> Инструмент «Выноска»: щёлкните одну или несколько деталей (Shift — добавить), затем место полки. Номер позиции ставится сам и меняется вместе со спецификацией.</li>
       <li><b>Свои значения на ходу.</b> Выберите шаблон в палитре — справа появятся его параметры. Поменяйте сечение, длину или марку и ставьте детали: они получат новые значения, а шаблон не изменится. Щелчок по шаблону в палитре вернёт стандартные значения. Понравилось — «Сохранить как шаблон…».</li>
       <li><b>Длина звена</b> берётся из шаблона: мышью задаётся только направление. Нужна другая длина или другое сечение — выделите деталь, поменяйте параметры справа и нажмите «Сохранить как шаблон…». Новый шаблон появится в палитре.</li>
+      <li><b>Короткие узлы.</b> «Звено 1/3–2/3 (тянется)» — единственное звено, длину которого задаёт мышь: от трети до двух третей стандартного звена (сейчас 4–8 мм). Так на схеме видно стандартные, короткие и очень короткие узлы. У поставленного звена длину меняет оранжевый квадрат, поле справа или кнопки 1/3 · 1/2 · 2/3. В спецификацию идёт «Длина, мм» из параметров. Своему шаблону растягивание включается в «Шаблоны».</li>
       <li><b>Начало детали</b> — точка, которой деталь ставится к свободному концу трассы. Задаётся в «Шаблоны»: красный крестик на эскизе, щёлкните серую точку, чтобы перенести начало туда.</li>
       <li><b>Выноски одинаковым деталям.</b> С галочкой «и всем таким же деталям схемы» кнопка ставит каждой такой детали свою выноску с одним номером, как «5» в ДВ1а. Без галочки — одна выноска-веер к выделенным.</li>
       <li><b>Спецификация: режим расчёта.</b> «Стандартный» (по умолчанию) — позиции и количество по выноскам; «Nшт» на выноске считается как N деталей, детали без выноски показываются отдельно. «Расширенный» — все нарисованные детали.</li>
       <li><b>Свой номер позиции.</b> Выделите детали (Shift+щелчок или рамкой), справа впишите «Номер позиции». Галочка «и всем таким же деталям» даёт номер всем одинаковым деталям схемы. Номер появится на выносках и в спецификации, остальные позиции нумеруются сами, пропуская занятые. «Выноска к выделенным» ставит одну выноску-веер. Номер можно вписать и у выбранной выноски — он запишется в её детали.</li>
       <li><b>Подсчёт деталей.</b> Справа, когда ничего не выделено: сколько деталей во всей схеме и на листе, по видам. У выделения — сколько выделено. Внизу в спецификации — переключатель «вся схема / текущий лист».</li>
       <li><b>Удалить шаблон.</b> Правая кнопка по шаблону в палитре → «Удалить из палитры». Детали на схеме остаются. Вернуть: «Шаблоны» → «Удалённые» → «Вернуть в палитру».</li>
-      <li><b>Правка.</b> Тащите деталь мышью, оранжевый квадрат на конце меняет длину и направление. Справа — сечение, длина, марка. Delete — удалить, Ctrl+C / Ctrl+V — копировать, Ctrl+D — дублировать, стрелки — сдвиг.</li>
+      <li><b>Правка.</b> Тащите деталь мышью, оранжевый квадрат на конце меняет направление (у растягиваемого звена — и длину). Справа — сечение, длина, марка. Delete — удалить, Ctrl+C / Ctrl+V — копировать, Ctrl+D — дублировать, стрелки — сдвиг.</li>
       <li><b>Свои шаблоны.</b> Кнопка «Шаблоны»: правка и создание элементов, импорт и экспорт библиотеки для коллег. Можно выделить несколько деталей и нажать «Шаблон из выделенного».</li>
       <li><b>Сохранение.</b> Схема сохраняется в файл .json вместе с использованными шаблонами — его можно передать коллеге. Работа также автоматически сохраняется в браузере.</li>
     </ol>
@@ -538,6 +544,21 @@ var VSB = (typeof window !== "undefined" ? (window.VSB = window.VSB || {}) : (gl
     });
   };
 
+  // Растягиваемые шаблоны: длина на листе меняется мышью в долях длины опорного шаблона
+  // (по умолчанию — стандартного звена «duct»): stretch = { ref, min, max }
+  V.stretchRange = function (t) {
+    if (!t || !t.stretch) return null;
+    const ref = (V.lib && V.lib[t.stretch.ref || "duct"]) || t;
+    const base = +ref.L || +t.L || 12;
+    const a = base * (+t.stretch.min || 1 / 3), b = base * (+t.stretch.max || 2 / 3);
+    return { min: Math.min(a, b), max: Math.max(a, b), base };
+  };
+  V.clampStretch = function (t, L) {
+    const r = V.stretchRange(t);
+    if (!r) return L;
+    return Math.min(r.max, Math.max(r.min, Math.round(L * 2) / 2));
+  };
+
   // Длины на листе: у детали — из шаблона (своя длина бывает только у старых схем)
   V.lenOf = (el, tpl) => (el.L !== undefined ? +el.L : +tpl.L || 0);
   V.len2Of = (el, tpl) => (el.L2 !== undefined ? +el.L2 : +tpl.L2 || 0);
@@ -627,6 +648,20 @@ var VSB = (typeof window !== "undefined" ? (window.VSB = window.VSB || {}) : (gl
       params: [size(), { k: "len", label: "Длина, мм", def: "650" }],
       spec: { on: true, name: "Воздуховод", area: "duct", std: 1250 },
       dsl: [
+        "line 0 ; L*u duct",
+        "tick 0",
+        "tick L*u",
+        "port a 0 -u",
+        "port b L*u u",
+      ].join("\n"),
+    },
+    {
+      id: "duct-var", name: "Звено 1/3–2/3 (тянется)", cat: "Трасса", dirs: 1, L: 8, chain: true,
+      stretch: { ref: "duct", min: 1 / 3, max: 2 / 3 },
+      params: [size(), { k: "len", label: "Длина, мм", def: "650" }],
+      spec: { on: true, name: "Воздуховод", area: "duct", std: 1250 },
+      dsl: [
+        "# длина на листе тянется мышью: от 1/3 до 2/3 стандартного звена — метка коротких и очень коротких узлов",
         "line 0 ; L*u duct",
         "tick 0",
         "tick L*u",
@@ -1914,6 +1949,13 @@ var VSB = (typeof window !== "undefined" ? (window.VSB = window.VSB || {}) : (gl
         ${t.dirs === 2 ? field("L2 на листе, мм", `<input type="number" step="0.5" data-f="L2" value="${esc(t.L2 ?? 5)}">`) + field("Начало ветки", `<input type="text" data-f="pivot" value="${esc(t.pivot || "L*u")}" title="Точка, от которой отсчитывается второе направление">`) : ""}
         ${field("Направление, °", `<input type="number" step="15" data-f="dir" value="${esc(t.dir ?? "")}" placeholder="как у трассы">`)}
         <label class="chk"><input type="checkbox" data-f="chain"${t.chain ? " checked" : ""}> рисовать цепочкой (как звенья трассы)</label>
+        <label class="chk"><input type="checkbox" data-f="stretch.on"${t.stretch ? " checked" : ""}> длина тянется мышью (метка коротких узлов)</label>
+        ${t.stretch ? `<div class="stretch-row">
+          ${field("от длины шаблона", `<select data-f="stretch.ref">${Object.values(V.lib).filter((x) => +x.L > 0 && !x.stretch).map((x) => `<option value="${esc(x.id)}"${(t.stretch.ref || "duct") === x.id ? " selected" : ""}>${esc(x.name)} · ${esc(x.L)} мм</option>`).join("")}</select>`)}
+          ${field("не короче", `<input type="text" data-f="stretch.min" value="${esc(fracText(t.stretch.min ?? 1 / 3))}" placeholder="1/3" title="Доля длины выбранного шаблона: 1/3, 0.4 и т.п.">`)}
+          ${field("не длиннее", `<input type="text" data-f="stretch.max" value="${esc(fracText(t.stretch.max ?? 2 / 3))}" placeholder="2/3" title="Доля длины выбранного шаблона">`)}
+          <p class="note">${stretchText(t)}</p>
+        </div>` : ""}
       </div>
       <div>
         <label class="chk" style="margin:8px 0 10px"><input type="checkbox" data-f="spec.on"${sp.on ? " checked" : ""}> включать в спецификацию</label>
@@ -1953,6 +1995,14 @@ var VSB = (typeof window !== "undefined" ? (window.VSB = window.VSB || {}) : (gl
     preview();
   }
 
+  // доли для растягиваемой длины: «1/3» ⇄ 0.333…
+  const fracVal = (v) => { const m = String(v).replace(",", ".").match(/^\s*([\d.]+)\s*\/\s*([\d.]+)\s*$/); const f = m ? +m[1] / +m[2] : +String(v).replace(",", "."); return isFinite(f) ? f : 0; };
+  const fracText = (f) => { for (const [n, d] of [[1, 3], [2, 3], [1, 2], [1, 4], [3, 4]]) if (Math.abs(f - n / d) < 1e-6) return `${n}/${d}`; return String(Math.round(f * 1000) / 1000); };
+  function stretchText(t) {
+    const r = V.stretchRange(t);
+    return r ? `На листе — от ${Math.round(r.min * 10) / 10} до ${Math.round(r.max * 10) / 10} мм. Значение «L на листе» — длина в палитре и до протяжки.` : "";
+  }
+
   function readForm() {
     const t = st.cur;
     for (const el of $("#tlForm").querySelectorAll("[data-f]")) {
@@ -1961,6 +2011,14 @@ var VSB = (typeof window !== "undefined" ? (window.VSB = window.VSB || {}) : (gl
       if (k === "dirs") v = +v;
       if ((k === "L" || k === "L2") && v !== "") v = +v;
       if (k === "dir") v = v === "" ? undefined : +v;
+      if (k.startsWith("stretch.")) {
+        const sk = k.slice(8);
+        if (sk === "on") { if (v) t.stretch = t.stretch || { ref: "duct", min: 1 / 3, max: 2 / 3 }; else delete t.stretch; continue; }
+        if (!t.stretch) continue;
+        if (sk === "min" || sk === "max") { const f = fracVal(v); if (f > 0) t.stretch[sk] = f; continue; }
+        t.stretch[sk] = v;
+        continue;
+      }
       if (k.startsWith("spec.")) {
         t.spec = t.spec || {};
         const sk = k.slice(5);
@@ -2073,11 +2131,13 @@ var VSB = (typeof window !== "undefined" ? (window.VSB = window.VSB || {}) : (gl
   $("#tlForm").addEventListener("input", (e) => {
     if (!st.cur) return;
     readForm();
-    if (e.target.dataset.f === "dirs") { form(); return; }
+    if (e.target.dataset.f === "dirs" || e.target.dataset.f === "stretch.on" || e.target.dataset.f === "stretch.ref") { form(); return; }
+    const sn = $("#tlForm .stretch-row .note");
+    if (sn) sn.textContent = stretchText(st.cur);
     preview();
     $("#tlState").textContent = "Есть несохранённые изменения";
   });
-  $("#tlForm").addEventListener("change", (e) => { if (e.target.dataset.f === "dirs") { readForm(); form(); } });
+  $("#tlForm").addEventListener("change", (e) => { const f = e.target.dataset.f; if (f === "dirs" || f === "stretch.on" || f === "stretch.ref") { readForm(); form(); } });
   function setOrigin(expr) {
     $("#tlOrigin").value = expr;
     readForm();
@@ -2260,6 +2320,7 @@ var VSB = (typeof window !== "undefined" ? (window.VSB = window.VSB || {}) : (gl
       let s = [];
       try { s = V.itemShapes(ui.preview); } catch (e) { s = []; }
       parts.push(`<g pointer-events="none" opacity="0.6">${s.map((x) => V.shapeSvg(x)).join("")}</g>`);
+      if (ui.phase === 1) parts.push(stretchLabel(ui.preview, pm));
       if (ui.snapPort) parts.push(`<circle pointer-events="none" cx="${f3(ui.snapPort.p[0])}" cy="${f3(ui.snapPort.p[1])}" r="${f3(Math.max(1.4, 7 * pm))}" fill="none" stroke="#1e9e63" stroke-width="${f3(2 * pm)}"/>`);
     }
     if (ui.tool === "leader" && ui.leader) {
@@ -2270,13 +2331,27 @@ var VSB = (typeof window !== "undefined" ? (window.VSB = window.VSB || {}) : (gl
     }
     if (ui.tool === "select" && ui.sel.size === 1 && !(ui.drag && ui.drag.kind === "box")) {
       const it = V.findItem([...ui.sel][0]);
-      if (it && sh.items.includes(it)) parts.push(handlesOf(it).map((h) => handleSvg(h.p, h.name)).join(""));
+      if (it && sh.items.includes(it)) {
+        parts.push(handlesOf(it).map((h) => handleSvg(h.p, h.name)).join(""));
+        if (ui.drag && ui.drag.kind === "handle") parts.push(stretchLabel(it, pm));
+      }
     }
     if (ui.drag && ui.drag.kind === "box" && ui.drag.cur) {
       const a = ui.drag.start, b = ui.drag.cur;
       parts.push(`<rect pointer-events="none" x="${f3(Math.min(a[0], b[0]))}" y="${f3(Math.min(a[1], b[1]))}" width="${f3(Math.abs(b[0] - a[0]))}" height="${f3(Math.abs(b[1] - a[1]))}" fill="rgba(10,132,255,.08)" stroke="#0a84ff" stroke-width="${f3(pm)}" stroke-dasharray="${f3(4 * pm)} ${f3(3 * pm)}"/>`);
     }
     lOver.innerHTML = parts.join("");
+  }
+
+  // подпись длины у растягиваемого звена во время протяжки: «6 мм · 50%»
+  function stretchLabel(el, pm) {
+    const t = el && V.tpl(el.tpl);
+    const r = t && V.stretchRange(t);
+    if (!r) return "";
+    const L = V.lenOf(el, t), u = V.vec(el.dir);
+    const p = [el.x + u[0] * L + 10 * pm, el.y + u[1] * L - 8 * pm];
+    const txt = `${f3(L)} мм · ${pct(L / r.base)}%`;
+    return `<text pointer-events="none" x="${f3(p[0])}" y="${f3(p[1])}" font-size="${f3(12 * pm)}" font-family="Segoe UI, Arial, sans-serif" fill="#c25e00" stroke="#fff" stroke-width="${f3(3 * pm)}" paint-order="stroke">${txt}</text>`;
   }
 
   // ---------- подсказки ----------
@@ -2286,7 +2361,12 @@ var VSB = (typeof window !== "undefined" ? (window.VSB = window.VSB || {}) : (gl
     if (ui.tool === "place") {
       const t = V.tpl(ui.tpl);
       if (ui.phase === 0) h = `«${t.name}»: ${t.chain ? "щёлкните начало" : "щёлкните место"}. Направление: 1–6 или R (сейчас ${Math.round(ui.dir)}°). Зелёный кружок — стыковка. Esc — выход`;
-      if (ui.phase === 1) h = "Ведите мышь: направление и длина звена. Щелчок — поставить и продолжить, Shift — без привязки угла, Esc — закончить цепочку";
+      if (ui.phase === 1) {
+        const r = V.stretchRange(t);
+        h = r
+          ? `Ведите мышь: направление и длина звена — от ${f3(r.min)} до ${f3(r.max)} мм (${pct(r.min / r.base)}–${pct(r.max / r.base)}% стандартного). Щелчок — поставить и продолжить, Shift — без привязки угла, Esc — закончить цепочку`
+          : "Ведите мышь: направление звена (длина — из шаблона). Щелчок — поставить и продолжить, Shift — без привязки угла, Esc — закончить цепочку";
+      }
       if (ui.phase === 2) h = `Задайте ${t.id === "elbow" ? "направление после поворота" : "направление ответвления"} мышью или клавишами 1–6 и щёлкните`;
     }
     if (ui.tool === "leader") h = ui.leader && ui.leader.targets.length ? `Целей: ${ui.leader.targets.length}. Shift+щелчок по детали — добавить ещё, щелчок по пустому месту — поставить полку` : "Щёлкните деталь (или место), к которой ведёт выноска";
@@ -2375,6 +2455,12 @@ var VSB = (typeof window !== "undefined" ? (window.VSB = window.VSB || {}) : (gl
 
   // Панель постановки: параметры выбранного шаблона для новых деталей.
   // Правки здесь временные — действуют, пока выбран шаблон, сам шаблон не меняется.
+  // диапазон растягиваемого звена словами: «от 4 до 8 мм (33–67% стандартного звена 12 мм)»
+  function stretchNote(t) {
+    const r = V.stretchRange(t);
+    return `<p class="note">Длина на листе тянется мышью: <b>от ${f3(r.min)} до ${f3(r.max)} мм</b> (${pct(r.min / r.base)}–${pct(r.max / r.base)}% стандартного звена ${f3(r.base)} мм). Так на схеме видно короткие и очень короткие узлы.</p>`;
+  }
+  const pct = (k) => Math.round(k * 100);
   function placePanel() {
     const t = V.tpl(ui.tpl);
     const pp = ui.placeParams || {};
@@ -2383,7 +2469,7 @@ var VSB = (typeof window !== "undefined" ? (window.VSB = window.VSB || {}) : (gl
     return `<h3>${esc(t.name)}<span class="pos ${changed ? "tmp" : ""}" id="ppBadge">${changed ? "свои значения" : "как в шаблоне"}</span></h3>
       <p class="note">Ставьте детали на лист — они получат значения ниже. Поменяйте сечение, длину или марку, и следующие детали будут с ними. Шаблон при этом не меняется: щелчок по нему в палитре вернёт стандартные значения.</p>
       ${(t.params || []).map((p) => field(esc(p.label), inp(`type="text" data-pp="${esc(p.k)}" value="${esc(val(p))}" placeholder="${esc(p.def ?? "")}"`))).join("") || `<p class="note">У шаблона нет параметров.</p>`}
-      ${t.L > 0 ? field("Длина на листе, мм", inp(`type="number" step="0.5" min="0.5" data-ppl value="${f3(ui.placeL !== undefined ? ui.placeL : t.L)}"`)) : ""}
+      ${t.stretch ? stretchNote(t) : t.L > 0 ? field("Длина на листе, мм", inp(`type="number" step="0.5" min="0.5" data-ppl value="${f3(ui.placeL !== undefined ? ui.placeL : t.L)}"`)) : ""}
       <div class="row"><button data-act="ppReset"${changed ? "" : " disabled"}>Как в шаблоне</button><button data-act="ppSave">Сохранить как шаблон…</button></div>
       <div id="ppSaveForm" hidden>
         ${field("Название", inp(`type="text" id="ppSaveName" value="${esc(suggestName({ params: Object.assign({}, ...(t.params || []).map((p) => ({ [p.k]: val(p) }))) }, t))}"`))}
@@ -2465,8 +2551,8 @@ var VSB = (typeof window !== "undefined" ? (window.VSB = window.VSB || {}) : (gl
       ${field("Направление, °", inp(`type="number" step="15" data-el="dir" value="${f3(it.dir)}"`))}
       ${presets("dir")}
       ${t.dirs === 2 ? field(t.id === "elbow" ? "После поворота, °" : "Ответвление, °", inp(`type="number" step="15" data-el="dir2" value="${f3(it.dir2)}"`)) + presets("dir2") : ""}
-      ${t.L > 0 ? `<p class="note">Длина на листе — из шаблона: ${f3(t.L)} мм${t.dirs === 2 ? `, ветка ${f3(t.L2 || 0)} мм` : ""}. Другая длина — другой шаблон (кнопка ниже).</p>` : ""}
-      ${it.L !== undefined || it.L2 !== undefined ? `<p class="note">У этой детали своя длина ${f3(V.lenOf(it, t))} мм (старая схема). <button data-act="lenReset">Как в шаблоне</button></p>` : ""}
+      ${t.stretch ? stretchHtml(it, t) : `${t.L > 0 ? `<p class="note">Длина на листе — из шаблона: ${f3(t.L)} мм${t.dirs === 2 ? `, ветка ${f3(t.L2 || 0)} мм` : ""}. Другая длина — другой шаблон (кнопка ниже).</p>` : ""}
+      ${it.L !== undefined || it.L2 !== undefined ? `<p class="note">У этой детали своя длина ${f3(V.lenOf(it, t))} мм (старая схема). <button data-act="lenReset">Как в шаблоне</button></p>` : ""}`}
       ${field("Засечки", `<select data-el="tick"><option value="auto">авто</option>${[0, 30, 90, 150].map((a) => `<option value="${a}"${String(it.tick) === String(a) ? " selected" : ""}>${a}°</option>`).join("")}</select>`)}
       <div class="row">${t.chain ? `<button data-act="repeat">Размножить…</button>` : ""}<button data-act="dup">Дублировать</button><button class="danger" data-act="del">Удалить</button></div>
       <div class="row" id="repeatRow" hidden>${inp('type="number" id="repN" min="1" max="99" value="4" style="width:80px"')}<button data-act="repeatGo">Добавить звеньев</button></div>
@@ -2478,6 +2564,15 @@ var VSB = (typeof window !== "undefined" ? (window.VSB = window.VSB || {}) : (gl
         ${t.L > 0 ? field("Длина на листе, мм", inp(`type="number" id="asTplL" step="0.5" min="0.5" value="${f3(V.lenOf(it, t))}"`)) : ""}
         <div class="row" style="margin-top:4px"><button class="accent" data-act="asTplGo">Сохранить шаблон</button><button data-act="asTplCancel">Отмена</button></div>
       </div>`;
+  }
+  // длина растягиваемого звена: поле и быстрые доли от стандартного звена
+  function stretchHtml(it, t) {
+    const r = V.stretchRange(t);
+    const L = V.lenOf(it, t);
+    const fr = [[1 / 3, "1/3"], [1 / 2, "1/2"], [2 / 3, "2/3"]].filter(([k]) => r.base * k >= r.min - 1e-6 && r.base * k <= r.max + 1e-6);
+    return `${field("Длина на листе, мм", inp(`type="number" step="0.5" min="${f3(r.min)}" max="${f3(r.max)}" data-el="L" value="${f3(L)}"`))}
+      <div class="presets">${fr.map(([k, n]) => `<button data-len="${f3(r.base * k)}" title="${n} стандартного звена">${n} · ${f3(r.base * k)} мм</button>`).join("")}</div>
+      <p class="note">Тянется мышью (оранжевый квадрат на конце) от ${f3(r.min)} до ${f3(r.max)} мм — это ${pct(r.min / r.base)}–${pct(r.max / r.base)}% стандартного звена ${f3(r.base)} мм.</p>`;
   }
   // имя нового шаблона по умолчанию: «Звено воздуховода 300x300, 650»
   function suggestName(it, t) {
@@ -2590,6 +2685,11 @@ var VSB = (typeof window !== "undefined" ? (window.VSB = window.VSB || {}) : (gl
       let d = ui.dir;
       if (len > 1.2) d = shift ? V.norm(Math.round(V.angOf(v[0], v[1]))) : V.snapAng(V.angOf(v[0], v[1]), 15);
       ui.preview = withPlaceValues(V.makeEl(t.id, ui.start[0], ui.start[1], d));
+      // растягиваемое звено: мышь задаёт ещё и длину — в пределах долей стандартного звена
+      if (t.stretch) {
+        const u = V.vec(d);
+        ui.preview.L = V.clampStretch(t, len > 1.2 ? v[0] * u[0] + v[1] * u[1] : V.lenOf(ui.preview, t));
+      }
       ui.curDir = d;
       ui.snapPort = null;
     } else if (ui.phase === 2) {
@@ -2770,7 +2870,11 @@ var VSB = (typeof window !== "undefined" ? (window.VSB = window.VSB || {}) : (gl
         const v = [p[0] - base[0], p[1] - base[1]];
         if (Math.hypot(v[0], v[1]) > 0.8) {
           const a = e.shiftKey ? V.norm(Math.round(V.angOf(v[0], v[1]))) : V.snapAng(V.angOf(v[0], v[1]), 15);
-          if (d.h === "end") it.dir = a; else it.dir2 = a;
+          if (d.h === "end") {
+            it.dir = a;
+            // у растягиваемого звена ручка меняет и длину (в пределах шаблона)
+            if (t.stretch) { const u = V.vec(a); it.L = V.clampStretch(t, v[0] * u[0] + v[1] * u[1]); }
+          } else it.dir2 = a;
         }
       }
       V._spec = null;
@@ -2952,8 +3056,10 @@ var VSB = (typeof window !== "undefined" ? (window.VSB = window.VSB || {}) : (gl
       V.edit(() => {
         if (k === "tick") { if (el.value === "auto") delete it.tick; else it.tick = +el.value; }
         else if (k === "dir" || k === "dir2") it[k] = V.norm(+el.value || 0);
+        else if (k === "L" && V.tpl(it.tpl) && V.tpl(it.tpl).stretch) it.L = V.clampStretch(V.tpl(it.tpl), parseFloat(String(el.value).replace(",", ".")) || 0);
         else it[k] = Math.max(0.5, +el.value || 0.5);
       });
+      if (k === "L") renderProps();
     }
     if (el.dataset.lset) V.edit(() => { it[el.dataset.lset] = el.dataset.lset === "size" ? Math.max(1.5, +el.value || 5) : el.value; });
     if (el.hasAttribute("data-nospec")) V.edit(() => { it.nospec = el.checked; });
@@ -2987,6 +3093,7 @@ var VSB = (typeof window !== "undefined" ? (window.VSB = window.VSB || {}) : (gl
     const it = ui.sel.size === 1 ? V.findItem([...ui.sel][0]) : null;
     if (b.dataset.dir !== undefined && it) { V.edit(() => { it.dir = +b.dataset.dir; }); renderProps(); return; }
     if (b.dataset.dir2 !== undefined && it) { V.edit(() => { it.dir2 = +b.dataset.dir2; }); renderProps(); return; }
+    if (b.dataset.len !== undefined && it) { const t = V.tpl(it.tpl); V.edit(() => { it.L = t && t.stretch ? V.clampStretch(t, +b.dataset.len) : +b.dataset.len; }); renderProps(); return; }
     const act = b.dataset.act;
     if (act === "del") delSel();
     if (act === "dup") { copySel(); paste(5); }

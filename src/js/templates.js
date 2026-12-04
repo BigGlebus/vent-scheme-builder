@@ -30,6 +30,20 @@
       ].join("\n"),
     },
     {
+      id: "duct-var", name: "Звено 1/3–2/3 (тянется)", cat: "Трасса", dirs: 1, L: 8, chain: true,
+      stretch: { ref: "duct", min: 1 / 3, max: 2 / 3 },
+      params: [size(), { k: "len", label: "Длина, мм", def: "650" }],
+      spec: { on: true, name: "Воздуховод", area: "duct", std: 1250 },
+      dsl: [
+        "# длина на листе тянется мышью: от 1/3 до 2/3 стандартного звена — метка коротких и очень коротких узлов",
+        "line 0 ; L*u duct",
+        "tick 0",
+        "tick L*u",
+        "port a 0 -u",
+        "port b L*u u",
+      ].join("\n"),
+    },
+    {
       id: "riser", name: "Стояк (Т на конце)", cat: "Трасса", dirs: 1, L: 6, dir: 90,
       params: [size(), { k: "len", label: "Длина, мм", def: "1250" }],
       spec: { on: true, name: "Воздуховод", area: "duct", std: 1250 },

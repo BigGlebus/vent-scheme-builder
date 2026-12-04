@@ -217,6 +217,21 @@ var VSB = (typeof window !== "undefined" ? (window.VSB = window.VSB || {}) : (gl
     });
   };
 
+  // Растягиваемые шаблоны: длина на листе меняется мышью в долях длины опорного шаблона
+  // (по умолчанию — стандартного звена «duct»): stretch = { ref, min, max }
+  V.stretchRange = function (t) {
+    if (!t || !t.stretch) return null;
+    const ref = (V.lib && V.lib[t.stretch.ref || "duct"]) || t;
+    const base = +ref.L || +t.L || 12;
+    const a = base * (+t.stretch.min || 1 / 3), b = base * (+t.stretch.max || 2 / 3);
+    return { min: Math.min(a, b), max: Math.max(a, b), base };
+  };
+  V.clampStretch = function (t, L) {
+    const r = V.stretchRange(t);
+    if (!r) return L;
+    return Math.min(r.max, Math.max(r.min, Math.round(L * 2) / 2));
+  };
+
   // Длины на листе: у детали — из шаблона (своя длина бывает только у старых схем)
   V.lenOf = (el, tpl) => (el.L !== undefined ? +el.L : +tpl.L || 0);
   V.len2Of = (el, tpl) => (el.L2 !== undefined ? +el.L2 : +tpl.L2 || 0);
