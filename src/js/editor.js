@@ -211,8 +211,28 @@
     return `Таких деталей в схеме: ${all.length}, без выноски: ${free.length}. Каждой — своя выноска с тем же номером.`;
   }
 
+  // Панель постановки: параметры выбранного шаблона для новых деталей.
+  // Правки здесь временные — действуют, пока выбран шаблон, сам шаблон не меняется.
+  function placePanel() {
+    const t = V.tpl(ui.tpl);
+    const pp = ui.placeParams || {};
+    const changed = placeChanged();
+    const val = (p) => (pp[p.k] !== undefined ? pp[p.k] : p.def ?? "");
+    return `<h3>${esc(t.name)}<span class="pos ${changed ? "tmp" : ""}" id="ppBadge">${changed ? "свои значения" : "как в шаблоне"}</span></h3>
+      <p class="note">Ставьте детали на лист — они получат значения ниже. Поменяйте сечение, длину или марку, и следующие детали будут с ними. Шаблон при этом не меняется: щелчок по нему в палитре вернёт стандартные значения.</p>
+      ${(t.params || []).map((p) => field(esc(p.label), inp(`type="text" data-pp="${esc(p.k)}" value="${esc(val(p))}" placeholder="${esc(p.def ?? "")}"`))).join("") || `<p class="note">У шаблона нет параметров.</p>`}
+      ${t.L > 0 ? field("Длина на листе, мм", inp(`type="number" step="0.5" min="0.5" data-ppl value="${f3(ui.placeL !== undefined ? ui.placeL : t.L)}"`)) : ""}
+      <div class="row"><button data-act="ppReset"${changed ? "" : " disabled"}>Как в шаблоне</button><button data-act="ppSave">Сохранить как шаблон…</button></div>
+      <div id="ppSaveForm" hidden>
+        ${field("Название", inp(`type="text" id="ppSaveName" value="${esc(suggestName({ params: Object.assign({}, ...(t.params || []).map((p) => ({ [p.k]: val(p) }))) }, t))}"`))}
+        <div class="row" style="margin-top:4px"><button class="accent" data-act="ppSaveGo">Сохранить шаблон</button><button data-act="ppSaveCancel">Отмена</button></div>
+      </div>
+      <p class="note">Направление: клавиши 1–6, R — поворот на 15°. Esc — закончить постановку.</p>`;
+  }
+
   function renderProps() {
     const box = $("#props");
+    if (ui.tool === "place" && ui.tpl) { box.innerHTML = placePanel(); return; }
     const items = [...ui.sel].map(V.findItem).filter(Boolean);
     const sp = V.spec();
     if (!items.length) {
@@ -352,7 +372,8 @@
     ui.tool = tool;
     ui.tpl = tplId || null;
     ui.phase = 0; ui.preview = null; ui.pending = null; ui.start = null; ui.leader = null; ui.snapPort = null;
-    if (tool === "place") { const t = V.tpl(tplId); ui.dir = t.dir !== undefined ? t.dir : ui.dir; ui.sel.clear(); }
+    // выбор шаблона в палитре всегда начинает со значений шаблона (временные правки сбрасываются)
+    if (tool === "place") { const t = V.tpl(tplId); ui.dir = t.dir !== undefined ? t.dir : ui.dir; ui.sel.clear(); ui.placeParams = {}; ui.placeL = undefined; }
     if (tool === "leader") ui.leader = { targets: [] };
     $$(".tool").forEach((b) => b.classList.toggle("on", b.dataset.tool === tool));
     svg.classList.toggle("place", tool === "place");
@@ -380,6 +401,17 @@
   }
   const snapPt = (p) => [V.round(p[0], 0.5), V.round(p[1], 0.5)];
 
+  // временные значения для ставящихся деталей (правая панель в режиме постановки); шаблон не меняется
+  function withPlaceValues(el) {
+    if (ui.placeParams) for (const k in ui.placeParams) el.params[k] = ui.placeParams[k];
+    if (ui.placeL !== undefined) el.L = ui.placeL;
+    return el;
+  }
+  const placeChanged = () => {
+    const t = V.tpl(ui.tpl);
+    return Object.keys(ui.placeParams || {}).some((k) => { const p = (t.params || []).find((q) => q.k === k); return p && String(ui.placeParams[k]) !== String(p.def); }) || ui.placeL !== undefined;
+  };
+
   function placeMove(p, shift) {
     const t = V.tpl(ui.tpl);
     if (ui.phase === 0) {
@@ -387,7 +419,7 @@
       ui.snapPort = port;
       const a = port ? port.p : snapPt(p);
       const d = port && t.id !== "label" && t.id !== "marker" && t.id !== "title" ? port.dir : ui.dir;
-      ui.preview = V.makeEl(t.id, a[0], a[1], d);
+      ui.preview = withPlaceValues(V.makeEl(t.id, a[0], a[1], d));
       if (t.dirs === 2) ui.preview.dir2 = ui.dir2 !== null ? ui.dir2 : V.norm(d + 90);
     } else if (ui.phase === 1) {
       const v = [p[0] - ui.start[0], p[1] - ui.start[1]];
@@ -395,7 +427,7 @@
       // мышь задаёт только направление звена, длина — из шаблона
       let d = ui.dir;
       if (len > 1.2) d = shift ? V.norm(Math.round(V.angOf(v[0], v[1]))) : V.snapAng(V.angOf(v[0], v[1]), 15);
-      ui.preview = V.makeEl(t.id, ui.start[0], ui.start[1], d);
+      ui.preview = withPlaceValues(V.makeEl(t.id, ui.start[0], ui.start[1], d));
       ui.curDir = d;
       ui.snapPort = null;
     } else if (ui.phase === 2) {
@@ -764,7 +796,27 @@
     if (el.dataset.lset) V.edit(() => { it[el.dataset.lset] = el.dataset.lset === "size" ? Math.max(1.5, +el.value || 5) : el.value; });
     if (el.hasAttribute("data-nospec")) V.edit(() => { it.nospec = el.checked; });
   });
+  // временные значения постановки применяются сразу при вводе (до щелчка по листу)
+  $("#props").addEventListener("input", (e) => {
+    const el = e.target;
+    if (ui.tool !== "place" || !ui.tpl) return;
+    if (el.dataset.pp === undefined && el.dataset.ppl === undefined) return;
+    const t = V.tpl(ui.tpl);
+    ui.placeParams = ui.placeParams || {};
+    if (el.dataset.pp !== undefined) ui.placeParams[el.dataset.pp] = el.value;
+    if (el.dataset.ppl !== undefined) {
+      const L = parseFloat(String(el.value).replace(",", "."));
+      ui.placeL = isFinite(L) && L > 0 && L !== +t.L ? L : undefined;
+    }
+    const changed = placeChanged();
+    const badge = $("#ppBadge");
+    if (badge) { badge.textContent = changed ? "свои значения" : "как в шаблоне"; badge.classList.toggle("tmp", changed); }
+    const rb = $('#props [data-act="ppReset"]');
+    if (rb) rb.disabled = !changed;
+    if (ui.preview) placeMove(ui.mouse, false);
+  });
   $("#props").addEventListener("keydown", (e) => {
+    if (e.key === "Enter" && e.target.id === "ppSaveName") { e.preventDefault(); const b = $('#props [data-act="ppSaveGo"]'); if (b) b.click(); return; }
     if (e.key === "Enter" && (e.target.id === "asTplName" || e.target.id === "asTplL")) { e.preventDefault(); const b = $('#props [data-act="asTplGo"]'); if (b) b.click(); }
   });
   $("#props").addEventListener("click", (e) => {
@@ -811,6 +863,21 @@
       ui.sel = new Set([ld.id]);
       redraw(); renderProps();
       V.io.toast("Выноска поставлена — её можно перетащить");
+    }
+    if (act === "ppReset") { ui.placeParams = {}; ui.placeL = undefined; renderProps(); if (ui.preview) placeMove(ui.mouse, false); V.io.toast("Значения шаблона восстановлены"); }
+    if (act === "ppSave") { $("#ppSaveForm").hidden = false; $("#ppSaveName").focus(); $("#ppSaveName").select(); }
+    if (act === "ppSaveCancel") $("#ppSaveForm").hidden = true;
+    if (act === "ppSaveGo" && ui.tpl) {
+      const name = $("#ppSaveName").value.trim();
+      if (!name) { $("#ppSaveName").focus(); return; }
+      const t = V.tpl(ui.tpl);
+      const params = Object.assign({}, ...(t.params || []).map((p) => ({ [p.k]: p.def })), ui.placeParams || {});
+      const id = V.templateFromEl({ tpl: ui.tpl, params, L: ui.placeL }, name, ui.placeL);
+      setTool("place", id);
+      V.io.toast(`Шаблон «${name}» сохранён и выбран`);
+      const b = document.querySelector(`#palList [data-tpl="${CSS.escape(id)}"]`);
+      if (b) b.scrollIntoView({ block: "nearest" });
+      return;
     }
     if (act === "lenReset" && it) V.edit(() => { delete it.L; delete it.L2; });
     if (act === "asTpl") { $("#asTplForm").hidden = false; $("#asTplName").focus(); $("#asTplName").select(); }
@@ -947,8 +1014,10 @@
   $("#palList").addEventListener("click", (e) => {
     const b = e.target.closest("[data-tpl]");
     if (!b) return;
-    if (ui.tool === "place" && ui.tpl === b.dataset.tpl) setTool("select");
-    else setTool("place", b.dataset.tpl);
+    // повторный щелчок по тому же шаблону — вернуть его стандартные значения (выйти из постановки — Esc)
+    const again = ui.tool === "place" && ui.tpl === b.dataset.tpl && placeChanged();
+    setTool("place", b.dataset.tpl);
+    if (again) V.io.toast("Значения шаблона восстановлены");
   });
   $("#palSearch").addEventListener("input", renderPalette);
   // меню шаблона по правой кнопке: изменить / удалить из палитры

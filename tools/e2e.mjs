@@ -283,6 +283,42 @@ const frame1 = await page.evaluate(() => document.querySelectorAll('#lStatic rec
 await page.select('#props select[data-sheetset="frameOn"]', "0");
 ok(frame0 === 0 && frame1 === 1, "рамки по умолчанию нет, включается в настройках листа");
 
+// 9) временные значения постановки: выбрал шаблон → поменял сечение справа → натыкал → шаблон не изменился
+await page.click('[data-sheet="2"]');
+await page.keyboard.press("Escape");
+await page.click('#palList [data-tpl="duct"]');
+await page.waitForSelector('#props input[data-pp="size"]');
+const ppDef = await page.$eval('#props input[data-pp="size"]', (el) => el.value);
+await page.click('#props input[data-pp="size"]', { clickCount: 3 });
+await page.keyboard.type("300x300");
+const badge = await page.$eval("#ppBadge", (b) => b.textContent);
+const before9 = await page.evaluate(() => VSB.sheet().items.length);
+await click(40, 150); await move(52, 150); await click(52, 150); await move(64, 150); await click(64, 150);
+await page.keyboard.press("Escape");
+const placed = await page.evaluate((n) => VSB.sheet().items.slice(n).map((i) => i.params.size), before9);
+const tplDef = await page.evaluate(() => VSB.lib.duct.params.find((p) => p.k === "size").def);
+ok(ppDef === "600x300" && badge === "свои значения" && placed.length === 2 && placed.every((s) => s === "300x300") && tplDef === "600x300",
+  `временное сечение: справа «${ppDef}» → 300x300, поставлено ${placed.length} звена 300x300, шаблон остался ${tplDef}`);
+// повторный щелчок по шаблону — снова стандартное сечение
+await page.click('#palList [data-tpl="duct"]');
+await page.click('#palList [data-tpl="duct"]');
+const ppBack = await page.$eval('#props input[data-pp="size"]', (el) => el.value);
+const before10 = await page.evaluate(() => VSB.sheet().items.length);
+await click(40, 170); await move(52, 170); await click(52, 170);
+await page.keyboard.press("Escape");
+const placed2 = await page.evaluate((n) => VSB.sheet().items.slice(n).map((i) => i.params.size), before10);
+ok(ppBack === "600x300" && placed2.length === 1 && placed2[0] === "600x300", "щелчок по шаблону в палитре вернул стандартное сечение 600x300");
+// временные значения можно сохранить новым шаблоном
+await page.click('#palList [data-tpl="duct"]');
+await page.click('#props input[data-pp="size"]', { clickCount: 3 });
+await page.keyboard.type("250x250");
+await page.click('#props [data-act="ppSave"]');
+await page.$eval("#ppSaveName", (el) => { el.value = "Звено 250x250"; });
+await page.click('#props [data-act="ppSaveGo"]');
+const ns = await page.evaluate(() => { const t = Object.values(VSB.lib).find((x) => x.name === "Звено 250x250"); return t ? [VSB.ui.tool, VSB.ui.tpl === t.id, t.params.find((p) => p.k === "size").def, VSB.lib.duct.params.find((p) => p.k === "size").def] : null; });
+ok(ns && ns[0] === "place" && ns[1] && ns[2] === "250x250" && ns[3] === "600x300", "временные значения сохранены новым шаблоном и он выбран: " + JSON.stringify(ns));
+await page.keyboard.press("Escape");
+
 // пример: первый лист со спецификацией
 await page.click('[data-sheet="0"]');
 await new Promise((r) => setTimeout(r, 200));
