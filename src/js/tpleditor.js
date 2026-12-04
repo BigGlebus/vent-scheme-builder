@@ -1,0 +1,230 @@
+// Редактор шаблонов: правка, создание, копия, удаление, импорт/экспорт, «шаблон из выделенного»
+(function (V) {
+  const $ = (s, r) => (r || document).querySelector(s);
+  const esc = V.esc;
+  const dlg = $("#tplDlg");
+  const st = { cur: null, isNew: false, dirty: false };
+  const f3 = (n) => Math.round(n * 1000) / 1000;
+
+  const SYNTAX = `<details class="syntax"><summary>Язык описания геометрии</summary>
+<p>Каждая строка — одна фигура. Точки пишутся как сумма направлений с длинами, через «;».</p>
+<p><b>Направления:</b> <code>u</code> — вдоль элемента, <code>v</code> — ось засечки, <code>w</code> — второе направление (отвод, ответвление), <code>vw</code> — засечка второго направления, <code>x</code> — горизонталь, <code>y</code> — ось 30°, <code>z</code> — вверх. <b>Длины:</b> <code>L</code>, <code>L2</code> — длины на листе, <code>T</code> — длина засечки, числа в мм, а также числовые параметры по ключу.</p>
+<p><code>line 0 ; L*u duct</code> — линия трассы (синяя); <code>ink</code> — тонкая чёрная, <code>dash</code> — пунктир.<br>
+<code>poly 0 ; 4*x ; 4*x+4*y ; 4*y fill=black</code> — многоугольник (ромб клапана).<br>
+<code>tick L*u</code> — засечка стыка, <code>axis=x</code> — по другой оси.<br>
+<code>text 2*z "{mark}" size=3.5 anchor=middle</code> — надпись, в фигурных скобках — параметр.<br>
+<code>circle L/2*u r=1</code> — окружность.<br>
+<code>port b L*u u</code> — точка стыковки: имя, точка, направление выхода. Порт <code>b</code> продолжает цепочку.</p>
+<p><code>#</code> — комментарий до конца строки.</p></details>`;
+
+  function list() {
+    const cats = {};
+    for (const t of Object.values(V.lib)) (cats[t.cat || "Прочее"] = cats[t.cat || "Прочее"] || []).push(t);
+    $("#tlItems").innerHTML = Object.keys(cats).sort().map((c) => `<div class="cat">${esc(c)}</div>` + cats[c].map((t) => `<button class="tl-item${st.cur && st.cur.id === t.id && !st.isNew ? " on" : ""}" data-id="${esc(t.id)}"><span>${esc(t.name)}</span>${!t.builtin ? `<small>${t.modified ? "изменён" : "свой"}</small>` : ""}</button>`).join("")).join("");
+  }
+
+  function form() {
+    const t = st.cur;
+    if (!t) { $("#tlForm").innerHTML = `<p class="empty">Выберите шаблон слева или создайте новый.</p>`; return; }
+    const lib = V.lib[t.id];
+    const cats = [...new Set(Object.values(V.lib).map((x) => x.cat).filter(Boolean))];
+    const field = (label, html, cls) => `<div class="field ${cls || ""}"><label>${label}</label>${html}</div>`;
+    const sp = t.spec || { on: false };
+    $("#tlForm").innerHTML = `
+      <div>
+        ${field("Название", `<input type="text" data-f="name" value="${esc(t.name || "")}">`)}
+        ${field("Категория", `<input type="text" data-f="cat" list="tlCats" value="${esc(t.cat || "")}"><datalist id="tlCats">${cats.map((c) => `<option value="${esc(c)}">`).join("")}</datalist>`)}
+        ${field("Код", `<input type="text" data-f="id" value="${esc(t.id)}"${st.isNew ? "" : " readonly"} title="Латиница, цифры, дефис">`)}
+        ${field("Направлений", `<select data-f="dirs"><option value="1"${t.dirs !== 2 ? " selected" : ""}>одно</option><option value="2"${t.dirs === 2 ? " selected" : ""}>два (отвод, ответвление)</option></select>`)}
+        ${field("L на листе, мм", `<input type="number" step="0.5" data-f="L" value="${esc(t.L ?? 10)}">`)}
+        ${t.dirs === 2 ? field("L2 на листе, мм", `<input type="number" step="0.5" data-f="L2" value="${esc(t.L2 ?? 5)}">`) + field("Начало ветки", `<input type="text" data-f="pivot" value="${esc(t.pivot || "L*u")}" title="Точка, от которой отсчитывается второе направление">`) : ""}
+        ${field("Направление, °", `<input type="number" step="15" data-f="dir" value="${esc(t.dir ?? "")}" placeholder="как у трассы">`)}
+        <label class="chk"><input type="checkbox" data-f="chain"${t.chain ? " checked" : ""}> рисовать цепочкой (как звенья трассы)</label>
+      </div>
+      <div>
+        <label class="chk" style="margin:8px 0 10px"><input type="checkbox" data-f="spec.on"${sp.on ? " checked" : ""}> включать в спецификацию</label>
+        ${field("Наименование", `<input type="text" data-f="spec.name" value="${esc(sp.name || "")}" placeholder="например, Отвод {angle}°">`)}
+        ${field("Размеры", `<input type="text" data-f="spec.sizeFmt" value="${esc(sp.sizeFmt || "")}" placeholder="{size}">`)}
+        ${field("Площадь", `<select data-f="spec.area">${Object.entries(V.AREA_NAMES).map(([k, n]) => `<option value="${k}"${(sp.area || "none") === k ? " selected" : ""}>${n}</option>`).join("")}</select>`)}
+        ${field("Станд. длина", `<input type="number" data-f="spec.std" value="${esc(sp.std ?? "")}" placeholder="для «св.фл.»">`)}
+        <p class="note">Площадь берёт параметры: прямой — size, len; отвод — size, angle; переход — size, size2; тройник — size, size2, len, len2. Размер «600x300» или «Ø200».</p>
+      </div>
+      <div class="full">
+        <h4>Параметры</h4>
+        <table class="ptab"><tbody id="tlParams">${(t.params || []).map((p, i) => `<tr><td><input type="text" data-p="${i}" data-pk="k" value="${esc(p.k)}" placeholder="ключ"></td><td><input type="text" data-p="${i}" data-pk="label" value="${esc(p.label)}" placeholder="подпись"></td><td><input type="text" data-p="${i}" data-pk="def" value="${esc(p.def ?? "")}" placeholder="по умолчанию"></td><td><button class="ghost" data-pdel="${i}" title="Удалить">×</button></td></tr>`).join("")}</tbody></table>
+        <button data-tact="padd">+ параметр</button>
+      </div>
+      <div class="full">
+        <h4>Геометрия</h4>
+        <textarea data-f="dsl" spellcheck="false">${esc(t.dsl || "")}</textarea>
+        <div class="errs" id="tlErrs"></div>
+        <div class="tl-prev" id="tlPrev"></div>
+        ${SYNTAX}
+      </div>
+      <div class="full row">
+        <button class="accent" data-tact="save">Сохранить шаблон</button>
+        <button data-tact="copy">Сделать копию</button>
+        ${lib && !lib.builtin ? `<button class="danger" data-tact="del">${lib.modified ? "Вернуть стандартный" : "Удалить шаблон"}</button>` : ""}
+        <span class="note" id="tlState"></span>
+      </div>`;
+    preview();
+  }
+
+  function readForm() {
+    const t = st.cur;
+    for (const el of $("#tlForm").querySelectorAll("[data-f]")) {
+      const k = el.dataset.f;
+      let v = el.type === "checkbox" ? el.checked : el.value;
+      if (k === "dirs") v = +v;
+      if ((k === "L" || k === "L2") && v !== "") v = +v;
+      if (k === "dir") v = v === "" ? undefined : +v;
+      if (k.startsWith("spec.")) {
+        t.spec = t.spec || {};
+        const sk = k.slice(5);
+        if (sk === "std") v = v === "" ? undefined : +v;
+        t.spec[sk] = v;
+      } else t[k] = v;
+    }
+    for (const el of $("#tlForm").querySelectorAll("[data-p]")) t.params[+el.dataset.p][el.dataset.pk] = el.value;
+    if (t.dirs !== 2) { delete t.L2; delete t.pivot; }
+    if (t.dir === undefined) delete t.dir;
+  }
+
+  function preview() {
+    const t = V.prepTpl(st.cur);
+    const parsed = V.parseDSL(t.dsl);
+    $("#tlErrs").textContent = parsed.errors.join("\n");
+    const dirs = t.dirs === 2 ? [[0, 90], [30, 90], [210, 0]] : [[t.dir !== undefined ? t.dir : 0], [30], [90]];
+    let x = 0;
+    const parts = [];
+    let y0 = Infinity, y1 = -Infinity;
+    for (const d of dirs) {
+      const el = V.makeElFrom(t, 0, 0, d[0]);
+      if (t.dirs === 2) el.dir2 = d[1];
+      let g;
+      try { g = V.geometry(el, t, { pos: "1" }); } catch (e) { g = { shapes: [], ports: [] }; }
+      const b = V.shapesBox(g.shapes.concat(g.ports.map((p) => ({ t: "circle", at: p.p, r: 1 })))) || [-2, -2, 2, 2];
+      const dx = x - b[0];
+      parts.push(`<g transform="translate(${f3(dx)} 0)">${g.shapes.map((s) => V.shapeSvg(s)).join("")}${g.ports.map((p) => `<circle cx="${f3(p.p[0])}" cy="${f3(p.p[1])}" r="0.8" fill="#fff" stroke="#1e9e63" stroke-width="0.3"/><text x="${f3(p.p[0] + 1)}" y="${f3(p.p[1] - 1)}" font-size="2.4" fill="#1e9e63">${esc(p.id)}</text>`).join("")}<path d="M-1 0 H1 M0 -1 V1" stroke="#c0392b" stroke-width="0.25"/></g>`);
+      x = dx + b[2] + 10;
+      y0 = Math.min(y0, b[1]); y1 = Math.max(y1, b[3]);
+    }
+    const pad = 4;
+    $("#tlPrev").innerHTML = `<svg viewBox="${-pad} ${f3(y0 - pad)} ${f3(x - 10 + 2 * pad)} ${f3(y1 - y0 + 2 * pad)}" preserveAspectRatio="xMidYMid meet">${parts.join("")}</svg>`;
+  }
+
+  function select(id) {
+    st.cur = V.prepTpl(V.lib[id]);
+    delete st.cur.builtin; delete st.cur.modified;
+    st.cur.params = st.cur.params || [];
+    st.isNew = false;
+    list(); form();
+  }
+  function newTpl(base) {
+    const t = base ? V.prepTpl(base) : { name: "Новый элемент", cat: "Мои", dirs: 1, L: 10, chain: false, params: [{ k: "size", label: "Сечение", def: "600x300" }], spec: { on: false, name: "", area: "none" }, dsl: "line 0 ; L*u duct\ntick 0\ntick L*u\nport a 0 -u\nport b L*u u" };
+    delete t.builtin; delete t.modified;
+    t.params = t.params || [];
+    let id = (base ? base.id + "-copy" : "my-" + V.uid().slice(0, 5));
+    while (V.lib[id]) id += "1";
+    t.id = id;
+    if (base) t.name = base.name + " (копия)";
+    st.cur = t; st.isNew = true;
+    list(); form();
+  }
+
+  function save() {
+    readForm();
+    const t = st.cur;
+    if (!/^[A-Za-z0-9_-]+$/.test(t.id)) { V.io.toast("Код шаблона: латиница, цифры, дефис"); return; }
+    if (st.isNew && V.lib[t.id]) { V.io.toast("Шаблон с таким кодом уже есть"); return; }
+    const parsed = V.parseDSL(t.dsl);
+    if (parsed.errors.length) { V.io.toast("Исправьте ошибки в геометрии"); return; }
+    if (!t.name) t.name = t.id;
+    V.putTemplate(t);
+    st.isNew = false;
+    afterLib();
+    select(t.id);
+    $("#tlState").textContent = "Сохранено";
+  }
+  function afterLib() {
+    V._spec = null;
+    if (V.editorApi) { V.editorApi.renderPalette(); V.editorApi.refreshAll(); }
+  }
+
+  $("#tlItems").addEventListener("click", (e) => { const b = e.target.closest("[data-id]"); if (b) select(b.dataset.id); });
+  $("#tlNew").onclick = () => newTpl(null);
+  $("#tlClose").onclick = () => dlg.close();
+  $("#tlExport").onclick = () => V.io.exportLibrary();
+  $("#tlImport").onclick = () => V.io.importLibrary(() => { afterLib(); list(); if (st.cur && V.lib[st.cur.id]) select(st.cur.id); });
+  $("#tlForm").addEventListener("input", (e) => {
+    if (!st.cur) return;
+    readForm();
+    if (e.target.dataset.f === "dirs") { form(); return; }
+    preview();
+    $("#tlState").textContent = "Есть несохранённые изменения";
+  });
+  $("#tlForm").addEventListener("change", (e) => { if (e.target.dataset.f === "dirs") { readForm(); form(); } });
+  $("#tlForm").addEventListener("click", (e) => {
+    const b = e.target.closest("button");
+    if (!b || !st.cur) return;
+    if (b.dataset.pdel !== undefined) { readForm(); st.cur.params.splice(+b.dataset.pdel, 1); form(); return; }
+    const a = b.dataset.tact;
+    if (a === "padd") { readForm(); st.cur.params.push({ k: "p" + (st.cur.params.length + 1), label: "Параметр", def: "" }); form(); }
+    if (a === "save") save();
+    if (a === "copy") { readForm(); newTpl(st.cur); }
+    if (a === "del") {
+      const lib = V.lib[st.cur.id];
+      const used = V.scheme.sheets.some((sh) => sh.items.some((i) => i.tpl === st.cur.id));
+      if (!window.confirm(lib.modified ? "Вернуть стандартный вариант шаблона?" : `Удалить шаблон «${lib.name}»?${used ? " Он есть на схеме — там останется заглушка «?»." : ""}`)) return;
+      const id = st.cur.id;
+      V.removeTemplate(id);
+      afterLib();
+      if (V.lib[id]) select(id); else { st.cur = null; list(); form(); }
+    }
+  });
+
+  V.tplEditor = {
+    open(id) {
+      dlg.showModal();
+      if (id && V.lib[id]) select(id);
+      else if (!st.cur) { const first = Object.values(V.lib)[0]; if (first) select(first.id); }
+      else { list(); form(); }
+    },
+    // Составной шаблон из выделенных деталей: геометрия в осях x/z относительно первой детали
+    fromSelection(items) {
+      const els = items.filter((i) => i.type === "el");
+      if (!els.length) { V.io.toast("Выделите детали (выноски в шаблон не попадают)"); return; }
+      const o = [els[0].x, els[0].y];
+      const P = (p) => {
+        const dx = f3(p[0] - o[0]), dz = f3(o[1] - p[1]);
+        return `${dx}*x${dz < 0 ? "-" : "+"}${Math.abs(dz)}*z`;
+      };
+      const lines = [];
+      for (const el of els) {
+        for (const s of V.geomOf(el).shapes) {
+          const style = (s.s || "duct") + (s.dash ? " dash" : "");
+          if (s.t === "line") lines.push(`line ${s.pts.map(P).join(" ; ")} ${style}`);
+          if (s.t === "poly") lines.push(`poly ${s.pts.map(P).join(" ; ")} ${s.s || "duct"}${s.fill && s.fill !== "none" ? " fill=" + s.fill : ""}`);
+          if (s.t === "circle") lines.push(`circle ${P(s.at)} r=${s.r}${s.fill && s.fill !== "none" ? " fill=" + s.fill : ""}`);
+          if (s.t === "text") lines.push(`text ${P(s.at)} "${String(s.text).replace(/"/g, "'")}" size=${s.size} anchor=${s.anchor}`);
+        }
+      }
+      // свободные порты выделения становятся портами шаблона
+      const ids = new Set(els.map((e) => e.id));
+      const all = [];
+      for (const el of els) for (const p of V.geomOf(el).ports) all.push({ el, p });
+      let n = 0;
+      for (const a of all) {
+        if (all.some((b) => b.el !== a.el && V.dist(a.p.p, b.p.p) < 0.4)) continue;
+        const v = V.vec(a.p.dir);
+        lines.push(`port ${n === 0 ? "a" : n === 1 ? "b" : "p" + n} ${P(a.p.p)} ${f3(v[0])}*x${-v[1] < 0 ? "-" : "+"}${Math.abs(f3(-v[1]))}*z`);
+        n++;
+      }
+      void ids;
+      dlg.showModal();
+      newTpl(null);
+      Object.assign(st.cur, { name: "Узел из выделенного", cat: "Мои", L: 0, chain: false, params: [], spec: { on: false, area: "none" }, dsl: "# узел собран из деталей схемы; не поворачивается вместе с трассой\n" + lines.join("\n") });
+      form();
+    },
+  };
+})(VSB);

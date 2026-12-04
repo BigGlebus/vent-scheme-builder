@@ -1,0 +1,5 @@
+node_modules/
+tools/out/
+dist/
+# образцы заказчика не публикуем
+source/

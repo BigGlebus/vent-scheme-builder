@@ -1,0 +1,122 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Конструктор схем вентиляции</title>
+<link rel="stylesheet" href="css/app.css">
+</head>
+<body>
+<div class="app" id="app">
+  <header class="top">
+    <div class="brand"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 17 L11 12 L11 6 L20 6" fill="none" stroke="currentColor" stroke-width="2"/><path d="M6 14 L8 17 M14 4 L14 8 M19 4 L19 8" stroke="currentColor" stroke-width="1.6"/></svg><span>Конструктор схем</span></div>
+    <input id="schemeTitle" class="title-input" type="text" aria-label="Название схемы" title="Название схемы — так будет назван файл">
+    <nav class="cmds">
+      <button id="bNew" title="Новая схема">Новая</button>
+      <button id="bOpen" title="Открыть файл схемы (Ctrl+O)">Открыть</button>
+      <button id="bSave" title="Сохранить схему в файл (Ctrl+S)">Сохранить</button>
+      <div class="menu">
+        <button id="bExport" aria-haspopup="true">Экспорт ▾</button>
+        <div class="menu-list" id="exportMenu" hidden>
+          <button data-exp="pdf">PDF — все листы (печать)</button>
+          <button data-exp="svg">SVG — текущий лист</button>
+          <button data-exp="png">PNG 300 dpi — текущий лист</button>
+          <button data-exp="dxf">DXF для AutoCAD — текущий лист</button>
+          <button data-exp="csv">Спецификация — CSV для Excel</button>
+        </div>
+      </div>
+      <span class="sep"></span>
+      <button id="bUndo" title="Отменить (Ctrl+Z)">↶</button>
+      <button id="bRedo" title="Вернуть (Ctrl+Y)">↷</button>
+      <span class="sep"></span>
+      <button id="bTpl" class="accent" title="Библиотека и редактор шаблонов">Шаблоны</button>
+      <button id="bHelp" title="Как пользоваться">?</button>
+    </nav>
+  </header>
+
+  <aside class="palette" id="palette">
+    <div class="tools">
+      <button class="tool on" data-tool="select" title="Выбор и перемещение (V)"><b>V</b> Выбор</button>
+      <button class="tool" data-tool="leader" title="Позиционная выноска (L)"><b>L</b> Выноска</button>
+    </div>
+    <input id="palSearch" class="search" type="search" placeholder="Найти шаблон" aria-label="Найти шаблон">
+    <div id="palList" class="pal-list"></div>
+  </aside>
+
+  <section class="stage">
+    <div class="sheetbar">
+      <div id="tabs" class="tabs"></div>
+      <button id="bAddSheet" class="tab-add" title="Добавить лист A4">+ Лист</button>
+      <div class="orient" role="radiogroup" aria-label="Ориентация листа A4">
+        <span>A4:</span>
+        <label><input type="radio" name="orient" value="P"> Книжная</label>
+        <label><input type="radio" name="orient" value="L"> Альбомная</label>
+      </div>
+      <div class="zoom">
+        <label class="chk"><input type="checkbox" id="cGrid" checked> сетка</label>
+        <button id="bZoomOut" title="Отдалить">−</button>
+        <span id="zoomVal">100%</span>
+        <button id="bZoomIn" title="Приблизить">+</button>
+        <button id="bFit" title="Весь лист (F)">Весь лист</button>
+      </div>
+    </div>
+    <div class="canvas-wrap" id="wrap">
+      <svg id="cv" xmlns="http://www.w3.org/2000/svg"><g id="lStatic"></g><g id="lOver"></g></svg>
+    </div>
+    <div class="status"><span id="hint"></span><span id="coords"></span></div>
+  </section>
+
+  <aside class="props" id="props"></aside>
+
+  <section class="spec collapsed" id="specPanel">
+    <button class="spec-head" id="specToggle" aria-expanded="false"><span id="specTitle">Спецификация</span><span class="spec-actions"><span class="link" id="specCopy" role="button" tabindex="0">Копировать в Excel</span><span class="link" id="specCsv" role="button" tabindex="0">CSV</span></span></button>
+    <div class="spec-body" id="specBody"></div>
+  </section>
+</div>
+
+<dialog id="tplDlg" class="dlg">
+  <div class="dlg-head">
+    <b>Библиотека шаблонов</b>
+    <span class="grow"></span>
+    <button id="tlImport">Импорт библиотеки…</button>
+    <button id="tlExport">Экспорт библиотеки</button>
+    <button id="tlClose" class="ghost">Закрыть</button>
+  </div>
+  <div class="dlg-body tpl-ed">
+    <div class="tl-list">
+      <button id="tlNew" class="accent">+ Новый шаблон</button>
+      <div id="tlItems"></div>
+    </div>
+    <div class="tl-form" id="tlForm"></div>
+  </div>
+</dialog>
+
+<dialog id="helpDlg" class="dlg narrow">
+  <div class="dlg-head"><b>Как собрать схему</b><span class="grow"></span><button class="ghost" id="helpClose">Закрыть</button></div>
+  <div class="dlg-body help">
+    <ol>
+      <li><b>Трасса.</b> Выберите в палитре «Звено воздуховода», щёлкните точку начала и ведите мышь: направление прилипает к 0°/15°/30°…, длина — к 0,5 мм. Каждый щелчок ставит звено и начинает следующее. Esc или правая кнопка — закончить.</li>
+      <li><b>Стыковка.</b> Свободные концы деталей отмечены зелёными кружками. Новая деталь, поднесённая к кружку, сама встаёт в него по направлению трассы.</li>
+      <li><b>Отвод, тройник.</b> Первый щелчок ставит деталь, второй задаёт направление поворота или ответвления.</li>
+      <li><b>Направление до щелчка:</b> клавиши 1–6 (→ ↗ ↑ ← ↙ ↓), R — повернуть на 15°, Shift — без привязки угла.</li>
+      <li><b>Выноска.</b> Инструмент «Выноска»: щёлкните одну или несколько деталей (Shift — добавить), затем место полки. Номер позиции ставится сам и меняется вместе со спецификацией.</li>
+      <li><b>Правка.</b> Тащите деталь мышью, оранжевый квадрат на конце меняет длину и направление. Справа — сечение, длина, марка. Delete — удалить, Ctrl+C / Ctrl+V — копировать, Ctrl+D — дублировать, стрелки — сдвиг.</li>
+      <li><b>Свои шаблоны.</b> Кнопка «Шаблоны»: правка и создание элементов, импорт и экспорт библиотеки для коллег. Можно выделить несколько деталей и нажать «Шаблон из выделенного».</li>
+      <li><b>Сохранение.</b> Схема сохраняется в файл .json вместе с использованными шаблонами — его можно передать коллеге. Работа также автоматически сохраняется в браузере.</li>
+    </ol>
+  </div>
+</dialog>
+
+<input type="file" id="fileIn" accept=".json,application/json" hidden>
+<div id="printArea" aria-hidden="true"></div>
+
+<script src="js/core.js"></script>
+<script src="js/templates.js"></script>
+<script src="js/model.js"></script>
+<script src="js/render.js"></script>
+<script src="js/demo.js"></script>
+<script src="js/io.js"></script>
+<script src="js/tpleditor.js"></script>
+<script src="js/editor.js"></script>
+</body>
+</html>

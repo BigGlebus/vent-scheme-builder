@@ -1,0 +1,2631 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Конструктор схем вентиляции</title>
+<meta name="version" content="0.1.0 от 2026-12-05">
+<style>
+/* VOICE рабочий инструмент проектировщика: плотно, спокойно, без украшений
+   IDEA чертёжный стол: белый лист A4 на сером поле, синие линии трассы как в образце ДВ1а
+   PICTURE сам лист со схемой — центр экрана, всё остальное по краям
+   COLOUR поле #e4e7eb, панели белые, чернила #1b1f24, синий трассы #0a84ff, оранжевый выделения
+   TYPE Segoe UI / system-ui для интерфейса, курсив ГОСТ на листе
+   LAYOUT шапка; палитра слева, лист по центру, свойства справа; спецификация внизу */
+:root {
+  --bg: #e4e7eb;
+  --panel: #ffffff;
+  --ink: #1b1f24;
+  --mute: #5f6873;
+  --line: #d3d8de;
+  --soft: #f3f5f7;
+  --blue: #0a84ff;
+  --blue-d: #0063c4;
+  --sel: #ff8a00;
+  --ok: #1e9e63;
+  --warn: #c0392b;
+}
+* { box-sizing: border-box; min-width: 0; }
+[hidden] { display: none !important; }
+html, body { height: 100%; margin: 0; }
+body { background: var(--bg); color: var(--ink); font: 14px/1.4 "Segoe UI", system-ui, -apple-system, Roboto, Arial, sans-serif; overflow: hidden; }
+button, input, select, textarea { font: inherit; color: inherit; }
+button { cursor: pointer; border: 1px solid var(--line); background: var(--panel); border-radius: 6px; padding: 5px 10px; min-height: 32px; }
+button:hover { border-color: #aab3bd; background: var(--soft); }
+button:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-visible { outline: 2px solid var(--blue); outline-offset: 1px; }
+button.accent { background: var(--blue); border-color: var(--blue); color: #fff; }
+button.accent:hover { background: var(--blue-d); }
+button.ghost { background: transparent; }
+button.danger { color: var(--warn); }
+input[type=text], input[type=number], input[type=search], select, textarea { border: 1px solid var(--line); border-radius: 6px; padding: 5px 8px; background: #fff; min-height: 32px; }
+textarea { font-family: Consolas, "Cascadia Mono", monospace; font-size: 13px; line-height: 1.45; }
+
+.app { display: grid; grid-template-columns: 236px minmax(0, 1fr) 292px; grid-template-rows: 50px minmax(0, 1fr) auto; height: 100%; }
+.top { grid-column: 1 / -1; display: flex; align-items: center; gap: 12px; padding: 0 12px; background: var(--panel); border-bottom: 1px solid var(--line); }
+.brand { display: flex; align-items: center; gap: 8px; font-weight: 600; white-space: nowrap; color: var(--blue-d); }
+.brand svg { width: 22px; height: 22px; }
+.title-input { width: 220px; font-weight: 600; }
+.cmds { display: flex; align-items: center; gap: 6px; margin-left: auto; flex-wrap: wrap; }
+.sep { width: 1px; height: 24px; background: var(--line); margin: 0 4px; }
+.menu { position: relative; }
+.menu-list { position: absolute; right: 0; top: calc(100% + 4px); z-index: 20; background: #fff; border: 1px solid var(--line); border-radius: 8px; box-shadow: 0 8px 24px rgba(0,0,0,.12); padding: 4px; display: grid; min-width: 260px; }
+.menu-list button { border: 0; text-align: left; border-radius: 4px; }
+
+.palette { background: var(--panel); border-right: 1px solid var(--line); display: flex; flex-direction: column; overflow: hidden; }
+.tools { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; padding: 10px; }
+.tool { display: flex; align-items: center; gap: 6px; justify-content: center; }
+.tool b { font-size: 11px; color: var(--mute); border: 1px solid var(--line); border-radius: 3px; padding: 0 4px; }
+.tool.on { border-color: var(--blue); background: #e8f2ff; color: var(--blue-d); }
+.search { margin: 0 10px 8px; }
+.pal-list { overflow: auto; padding: 0 10px 14px; }
+.pal-cat { font-size: 13px; color: var(--mute); margin: 12px 2px 6px; display: flex; justify-content: space-between; }
+.pal-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+.pal-item { display: grid; justify-items: center; gap: 2px; padding: 6px 4px; min-height: 64px; font-size: 13px; line-height: 1.15; text-align: center; }
+.pal-item svg { width: 54px; height: 30px; }
+.pal-item.on { border-color: var(--blue); background: #e8f2ff; }
+.pal-item .own { color: var(--ok); }
+
+.stage { display: grid; grid-template-rows: auto minmax(0, 1fr) 26px; min-width: 0; }
+.sheetbar { display: flex; align-items: center; gap: 8px; padding: 6px 10px; background: var(--soft); border-bottom: 1px solid var(--line); flex-wrap: wrap; }
+.tabs { display: flex; gap: 4px; overflow-x: auto; max-width: 46%; }
+.tab { white-space: nowrap; background: transparent; }
+.tab.on { background: #fff; border-color: var(--blue); color: var(--blue-d); font-weight: 600; }
+.tab-add { white-space: nowrap; }
+.orient { display: flex; align-items: center; gap: 10px; padding: 3px 10px; border: 1px solid var(--line); border-radius: 6px; background: #fff; }
+.orient span { color: var(--mute); }
+.orient label { display: flex; align-items: center; gap: 4px; cursor: pointer; white-space: nowrap; }
+.zoom { display: flex; align-items: center; gap: 4px; margin-left: auto; }
+.zoom span { min-width: 48px; text-align: center; font-variant-numeric: tabular-nums; }
+.chk { display: flex; align-items: center; gap: 4px; margin-right: 6px; color: var(--mute); }
+.canvas-wrap { position: relative; overflow: hidden; background: var(--bg); }
+#cv { position: absolute; inset: 0; width: 100%; height: 100%; display: block; user-select: none; touch-action: none; }
+#cv .paper { filter: drop-shadow(0 1px 3px rgba(0,0,0,.25)); }
+#cv .item { cursor: pointer; }
+#cv.place, #cv.place .item { cursor: crosshair; }
+#cv.leader .item { cursor: copy; }
+#cv.pan { cursor: grab; }
+.status { display: flex; justify-content: space-between; gap: 12px; padding: 3px 10px; background: var(--panel); border-top: 1px solid var(--line); font-size: 13px; color: var(--mute); white-space: nowrap; overflow: hidden; }
+#coords { font-variant-numeric: tabular-nums; }
+
+.props { background: var(--panel); border-left: 1px solid var(--line); overflow: auto; padding: 12px; }
+.props h3 { margin: 2px 0 10px; font-size: 16px; }
+.props h4 { margin: 16px 0 6px; font-size: 13px; color: var(--mute); font-weight: 600; }
+.props .pos { display: inline-block; margin-left: 6px; padding: 1px 8px; border-radius: 10px; background: #e8f2ff; color: var(--blue-d); font-size: 13px; }
+.field { display: grid; grid-template-columns: 108px minmax(0, 1fr); align-items: center; gap: 6px; margin: 6px 0; }
+.field label { color: var(--mute); font-size: 13px; }
+.field input, .field select { width: 100%; }
+.presets { display: flex; flex-wrap: wrap; gap: 4px; margin: 4px 0 2px; }
+.presets button { min-height: 28px; padding: 2px 7px; font-size: 13px; }
+.row { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 10px; }
+.note { font-size: 13px; color: var(--mute); margin: 8px 0; }
+.kbd { font-family: Consolas, monospace; font-size: 12px; border: 1px solid var(--line); border-radius: 3px; padding: 0 4px; background: var(--soft); }
+.empty { color: var(--mute); font-size: 13px; }
+
+.spec { grid-column: 1 / -1; background: var(--panel); border-top: 1px solid var(--line); }
+.spec-head { width: 100%; border: 0; border-radius: 0; display: flex; justify-content: space-between; align-items: center; padding: 6px 12px; background: var(--soft); font-weight: 600; }
+.spec-actions { display: flex; gap: 14px; font-weight: 400; }
+.link { color: var(--blue-d); cursor: pointer; text-decoration: underline; text-underline-offset: 2px; }
+.spec-body { max-height: 26vh; overflow: auto; }
+.spec.collapsed .spec-body { display: none; }
+table.st { border-collapse: collapse; width: 100%; font-size: 13px; }
+table.st th, table.st td { border-bottom: 1px solid var(--line); padding: 4px 8px; text-align: left; white-space: nowrap; }
+table.st th { position: sticky; top: 0; background: #fff; color: var(--mute); font-weight: 600; z-index: 1; }
+table.st td.n { text-align: right; font-variant-numeric: tabular-nums; }
+table.st tr:hover td { background: #f0f7ff; cursor: pointer; }
+table.st tr.tot td { font-weight: 600; border-bottom: 0; }
+
+.dlg { border: 0; border-radius: 10px; padding: 0; width: min(1180px, 96vw); height: min(780px, 92vh); box-shadow: 0 20px 60px rgba(0,0,0,.3); }
+.dlg.narrow { width: min(720px, 96vw); height: auto; max-height: 90vh; }
+.dlg::backdrop { background: rgba(20,24,30,.35); }
+.dlg[open] { display: flex; flex-direction: column; }
+.dlg-head { display: flex; align-items: center; gap: 8px; padding: 10px 14px; border-bottom: 1px solid var(--line); }
+.grow { flex: 1; }
+.dlg-body { flex: 1; overflow: auto; }
+.help { padding: 6px 18px 16px; line-height: 1.55; }
+.help li { margin: 8px 0; }
+.tpl-ed { display: grid; grid-template-columns: 240px minmax(0, 1fr); min-height: 0; }
+.tl-list { border-right: 1px solid var(--line); padding: 10px; overflow: auto; display: flex; flex-direction: column; gap: 4px; }
+.tl-list .cat { font-size: 13px; color: var(--mute); margin: 10px 2px 2px; }
+.tl-item { text-align: left; border-color: transparent; display: flex; justify-content: space-between; gap: 6px; }
+.tl-item.on { border-color: var(--blue); background: #e8f2ff; }
+.tl-item small { color: var(--ok); }
+.tl-form { padding: 12px 16px; overflow: auto; display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 0 20px; align-content: start; }
+.tl-form .full { grid-column: 1 / -1; }
+.tl-form textarea { width: 100%; min-height: 190px; resize: vertical; }
+.tl-prev { border: 1px solid var(--line); border-radius: 8px; background: #fff; height: 190px; }
+.tl-prev svg { width: 100%; height: 100%; }
+.errs { color: var(--warn); font-size: 13px; white-space: pre-wrap; margin: 4px 0; }
+.ptab { width: 100%; border-collapse: collapse; font-size: 13px; }
+.ptab td { padding: 2px 3px; }
+.ptab input { width: 100%; min-height: 30px; padding: 3px 6px; }
+details.syntax { font-size: 13px; background: var(--soft); border-radius: 6px; padding: 6px 10px; margin-top: 8px; }
+details.syntax code { font-family: Consolas, monospace; }
+.toasts { position: fixed; left: 50%; bottom: 70px; transform: translateX(-50%); display: flex; flex-direction: column; align-items: center; gap: 6px; z-index: 50; pointer-events: none; }
+.toast { background: #1b1f24; color: #fff; padding: 8px 14px; border-radius: 8px; font-size: 14px; box-shadow: 0 6px 20px rgba(0,0,0,.25); }
+
+#printArea { display: none; }
+@page sheetP { size: A4 portrait; margin: 0; }
+@page sheetL { size: A4 landscape; margin: 0; }
+@media print {
+  body { overflow: visible; background: #fff; }
+  .app, dialog, .toasts { display: none !important; }
+  #printArea { display: block; }
+  .pp { break-after: page; }
+  .pp:last-child { break-after: auto; }
+  .pp-P { page: sheetP; width: 210mm; height: 297mm; }
+  .pp-L { page: sheetL; width: 297mm; height: 210mm; }
+  .pp svg { display: block; width: 100%; height: 100%; }
+}
+@media (max-width: 1000px) {
+  .app { grid-template-columns: 200px minmax(0, 1fr); }
+  .props { display: none; }
+}
+@media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
+
+</style>
+</head>
+<body>
+<div class="app" id="app">
+  <header class="top">
+    <div class="brand"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 17 L11 12 L11 6 L20 6" fill="none" stroke="currentColor" stroke-width="2"/><path d="M6 14 L8 17 M14 4 L14 8 M19 4 L19 8" stroke="currentColor" stroke-width="1.6"/></svg><span>Конструктор схем</span></div>
+    <input id="schemeTitle" class="title-input" type="text" aria-label="Название схемы" title="Название схемы — так будет назван файл">
+    <nav class="cmds">
+      <button id="bNew" title="Новая схема">Новая</button>
+      <button id="bOpen" title="Открыть файл схемы (Ctrl+O)">Открыть</button>
+      <button id="bSave" title="Сохранить схему в файл (Ctrl+S)">Сохранить</button>
+      <div class="menu">
+        <button id="bExport" aria-haspopup="true">Экспорт ▾</button>
+        <div class="menu-list" id="exportMenu" hidden>
+          <button data-exp="pdf">PDF — все листы (печать)</button>
+          <button data-exp="svg">SVG — текущий лист</button>
+          <button data-exp="png">PNG 300 dpi — текущий лист</button>
+          <button data-exp="dxf">DXF для AutoCAD — текущий лист</button>
+          <button data-exp="csv">Спецификация — CSV для Excel</button>
+        </div>
+      </div>
+      <span class="sep"></span>
+      <button id="bUndo" title="Отменить (Ctrl+Z)">↶</button>
+      <button id="bRedo" title="Вернуть (Ctrl+Y)">↷</button>
+      <span class="sep"></span>
+      <button id="bTpl" class="accent" title="Библиотека и редактор шаблонов">Шаблоны</button>
+      <button id="bHelp" title="Как пользоваться">?</button>
+    </nav>
+  </header>
+
+  <aside class="palette" id="palette">
+    <div class="tools">
+      <button class="tool on" data-tool="select" title="Выбор и перемещение (V)"><b>V</b> Выбор</button>
+      <button class="tool" data-tool="leader" title="Позиционная выноска (L)"><b>L</b> Выноска</button>
+    </div>
+    <input id="palSearch" class="search" type="search" placeholder="Найти шаблон" aria-label="Найти шаблон">
+    <div id="palList" class="pal-list"></div>
+  </aside>
+
+  <section class="stage">
+    <div class="sheetbar">
+      <div id="tabs" class="tabs"></div>
+      <button id="bAddSheet" class="tab-add" title="Добавить лист A4">+ Лист</button>
+      <div class="orient" role="radiogroup" aria-label="Ориентация листа A4">
+        <span>A4:</span>
+        <label><input type="radio" name="orient" value="P"> Книжная</label>
+        <label><input type="radio" name="orient" value="L"> Альбомная</label>
+      </div>
+      <div class="zoom">
+        <label class="chk"><input type="checkbox" id="cGrid" checked> сетка</label>
+        <button id="bZoomOut" title="Отдалить">−</button>
+        <span id="zoomVal">100%</span>
+        <button id="bZoomIn" title="Приблизить">+</button>
+        <button id="bFit" title="Весь лист (F)">Весь лист</button>
+      </div>
+    </div>
+    <div class="canvas-wrap" id="wrap">
+      <svg id="cv" xmlns="http://www.w3.org/2000/svg"><g id="lStatic"></g><g id="lOver"></g></svg>
+    </div>
+    <div class="status"><span id="hint"></span><span id="coords"></span></div>
+  </section>
+
+  <aside class="props" id="props"></aside>
+
+  <section class="spec collapsed" id="specPanel">
+    <button class="spec-head" id="specToggle" aria-expanded="false"><span id="specTitle">Спецификация</span><span class="spec-actions"><span class="link" id="specCopy" role="button" tabindex="0">Копировать в Excel</span><span class="link" id="specCsv" role="button" tabindex="0">CSV</span></span></button>
+    <div class="spec-body" id="specBody"></div>
+  </section>
+</div>
+
+<dialog id="tplDlg" class="dlg">
+  <div class="dlg-head">
+    <b>Библиотека шаблонов</b>
+    <span class="grow"></span>
+    <button id="tlImport">Импорт библиотеки…</button>
+    <button id="tlExport">Экспорт библиотеки</button>
+    <button id="tlClose" class="ghost">Закрыть</button>
+  </div>
+  <div class="dlg-body tpl-ed">
+    <div class="tl-list">
+      <button id="tlNew" class="accent">+ Новый шаблон</button>
+      <div id="tlItems"></div>
+    </div>
+    <div class="tl-form" id="tlForm"></div>
+  </div>
+</dialog>
+
+<dialog id="helpDlg" class="dlg narrow">
+  <div class="dlg-head"><b>Как собрать схему</b><span class="grow"></span><button class="ghost" id="helpClose">Закрыть</button></div>
+  <div class="dlg-body help">
+    <ol>
+      <li><b>Трасса.</b> Выберите в палитре «Звено воздуховода», щёлкните точку начала и ведите мышь: направление прилипает к 0°/15°/30°…, длина — к 0,5 мм. Каждый щелчок ставит звено и начинает следующее. Esc или правая кнопка — закончить.</li>
+      <li><b>Стыковка.</b> Свободные концы деталей отмечены зелёными кружками. Новая деталь, поднесённая к кружку, сама встаёт в него по направлению трассы.</li>
+      <li><b>Отвод, тройник.</b> Первый щелчок ставит деталь, второй задаёт направление поворота или ответвления.</li>
+      <li><b>Направление до щелчка:</b> клавиши 1–6 (→ ↗ ↑ ← ↙ ↓), R — повернуть на 15°, Shift — без привязки угла.</li>
+      <li><b>Выноска.</b> Инструмент «Выноска»: щёлкните одну или несколько деталей (Shift — добавить), затем место полки. Номер позиции ставится сам и меняется вместе со спецификацией.</li>
+      <li><b>Правка.</b> Тащите деталь мышью, оранжевый квадрат на конце меняет длину и направление. Справа — сечение, длина, марка. Delete — удалить, Ctrl+C / Ctrl+V — копировать, Ctrl+D — дублировать, стрелки — сдвиг.</li>
+      <li><b>Свои шаблоны.</b> Кнопка «Шаблоны»: правка и создание элементов, импорт и экспорт библиотеки для коллег. Можно выделить несколько деталей и нажать «Шаблон из выделенного».</li>
+      <li><b>Сохранение.</b> Схема сохраняется в файл .json вместе с использованными шаблонами — его можно передать коллеге. Работа также автоматически сохраняется в браузере.</li>
+    </ol>
+  </div>
+</dialog>
+
+<input type="file" id="fileIn" accept=".json,application/json" hidden>
+<div id="printArea" aria-hidden="true"></div>
+
+<script>
+// ---- js/core.js ----
+// Ядро: направления, векторные выражения и язык описания шаблонов (DSL).
+// Все размеры — миллиметры листа. Ось Y экрана направлена вниз, углы — против часовой от оси X.
+var VSB = (typeof window !== "undefined" ? (window.VSB = window.VSB || {}) : (globalThis.VSB = globalThis.VSB || {}));
+
+(function (V) {
+  const DEG = Math.PI / 180;
+
+  V.TICK = 4; // длина засечки стыка, мм (в образце ДВ1а — 11,3 pt)
+  V.STYLE = {
+    duct: { stroke: "#0a84ff", width: 0.42 },
+    ink: { stroke: "#000000", width: 0.17 },
+    thin: { stroke: "#000000", width: 0.1 },
+  };
+  V.FONT = "ISOCPEUR, 'GOST type A', 'GOST 2.304 type A', 'Arial Narrow', Arial, sans-serif";
+
+  // Направления-пресеты аксонометрии схемы: X — горизонталь, Y — 30°, Z — вертикаль
+  V.PRESETS = [
+    { a: 0, key: "1", name: "→ 0°" },
+    { a: 30, key: "2", name: "↗ 30°" },
+    { a: 90, key: "3", name: "↑ 90°" },
+    { a: 180, key: "4", name: "← 180°" },
+    { a: 210, key: "5", name: "↙ 210°" },
+    { a: 270, key: "6", name: "↓ 270°" },
+  ];
+
+  V.norm = (a) => ((a % 360) + 360) % 360;
+  V.snapAng = (a, step) => V.norm(Math.round(a / (step || 15)) * (step || 15));
+  V.vec = (a) => [Math.cos(a * DEG), -Math.sin(a * DEG)];
+  V.angOf = (x, y) => V.norm(Math.atan2(-y, x) / DEG);
+  V.dist = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1]);
+  V.round = (x, k) => Math.round(x / (k || 0.5)) * (k || 0.5);
+
+  // Ось засечки: на почти горизонтальной трассе — 30°, на остальных — горизонталь (как в образце)
+  V.tickAxis = (dir, override) => {
+    if (override !== undefined && override !== null && override !== "" && override !== "auto") return +override;
+    const a = V.norm(dir) % 180;
+    return a <= 15 || a >= 165 ? 30 : 0;
+  };
+
+  // ---------- выражения: числа, переменные, векторы, + - * / ( ) ----------
+  function tokenize(s) {
+    const out = [];
+    let i = 0;
+    while (i < s.length) {
+      const c = s[i];
+      if (/\s/.test(c)) { i++; continue; }
+      if (/[0-9.]/.test(c)) {
+        let j = i;
+        while (j < s.length && /[0-9.]/.test(s[j])) j++;
+        out.push({ t: "n", v: parseFloat(s.slice(i, j)) });
+        i = j;
+        continue;
+      }
+      if (/[A-Za-zА-Яа-я_]/.test(c)) {
+        let j = i;
+        while (j < s.length && /[A-Za-zА-Яа-я_0-9]/.test(s[j])) j++;
+        out.push({ t: "id", v: s.slice(i, j) });
+        i = j;
+        continue;
+      }
+      if ("+-*/()".includes(c)) { out.push({ t: c }); i++; continue; }
+      throw new Error("непонятный символ «" + c + "»");
+    }
+    return out;
+  }
+
+  // значение — число или вектор [x, y]
+  const isV = (a) => Array.isArray(a);
+  function add(a, b, sign) {
+    if (isV(a) && isV(b)) return [a[0] + sign * b[0], a[1] + sign * b[1]];
+    if (!isV(a) && !isV(b)) return a + sign * b;
+    // число 0 + вектор — допустимо (точка «0»)
+    if (isV(a) && b === 0) return a;
+    if (isV(b) && a === 0) return sign > 0 ? b : [-b[0], -b[1]];
+    throw new Error("нельзя складывать число и направление");
+  }
+  function mul(a, b) {
+    if (isV(a) && isV(b)) throw new Error("нельзя умножать направления");
+    if (isV(a)) return [a[0] * b, a[1] * b];
+    if (isV(b)) return [b[0] * a, b[1] * a];
+    return a * b;
+  }
+
+  V.evalExpr = function (src, env) {
+    const toks = tokenize(String(src));
+    let p = 0;
+    const peek = () => toks[p];
+    const eat = (t) => { if (!toks[p] || toks[p].t !== t) throw new Error("ожидался «" + t + "»"); p++; };
+    function expr() {
+      let v = term();
+      while (peek() && (peek().t === "+" || peek().t === "-")) {
+        const op = toks[p++].t;
+        v = add(v, term(), op === "+" ? 1 : -1);
+      }
+      return v;
+    }
+    function term() {
+      let v = unary();
+      while (peek() && (peek().t === "*" || peek().t === "/")) {
+        const op = toks[p++].t;
+        const r = unary();
+        if (op === "*") v = mul(v, r);
+        else {
+          if (isV(r)) throw new Error("делить на направление нельзя");
+          v = mul(v, 1 / r);
+        }
+      }
+      return v;
+    }
+    function unary() {
+      if (peek() && peek().t === "-") { p++; return mul(-1, unary()); }
+      if (peek() && peek().t === "+") { p++; return unary(); }
+      return atom();
+    }
+    function atom() {
+      const t = toks[p++];
+      if (!t) throw new Error("выражение оборвано");
+      if (t.t === "n") return t.v;
+      if (t.t === "(") { const v = expr(); eat(")"); return v; }
+      if (t.t === "id") {
+        if (!(t.v in env)) throw new Error("неизвестное имя «" + t.v + "»");
+        const v = env[t.v];
+        return isV(v) ? [v[0], v[1]] : +v;
+      }
+      throw new Error("лишний символ «" + t.t + "»");
+    }
+    const v = expr();
+    if (p < toks.length) throw new Error("лишнее в конце выражения");
+    return v;
+  };
+
+  V.point = (src, env) => {
+    const v = V.evalExpr(src, env);
+    return isV(v) ? v : v === 0 ? [0, 0] : (() => { throw new Error("точка должна быть направлением, например L*u"); })();
+  };
+
+  // ---------- DSL шаблона ----------
+  // line P ; P ; ...  [duct|ink|thin] [dash]
+  // poly P ; P ; P    [fill=black|white|none] [duct|ink|thin]
+  // tick P [axis=v|vw|x|y|z]
+  // text P "строка {параметр}" [size=5] [anchor=start|middle|end]
+  // circle P r=1 [fill=...]
+  // port ИМЯ P НАПРАВЛЕНИЕ
+  V.parseDSL = function (text) {
+    const prims = [], ports = [], errors = [];
+    String(text || "").split(/\r?\n/).forEach((raw, i) => {
+      const line = raw.replace(/#.*$/, "").trim();
+      if (!line) return;
+      try {
+        const m = line.match(/^(\w+)\s*(.*)$/);
+        const kind = m[1].toLowerCase();
+        let rest = m[2];
+        let str = null;
+        rest = rest.replace(/"([^"]*)"/, (all, s) => { str = s; return " "; });
+        const opts = {};
+        const words = [];
+        rest.split(/\s+/).forEach((w) => {
+          if (!w) return;
+          const kv = w.match(/^(\w+)=(.+)$/);
+          if (kv && kind !== "port") opts[kv[1]] = kv[2];
+          else words.push(w);
+        });
+        const styleWords = ["duct", "ink", "thin", "dash"];
+        const style = words.filter((w) => styleWords.includes(w));
+        const body = words.filter((w) => !styleWords.includes(w)).join(" ");
+        if (kind === "port") {
+          const pm = rest.trim().split(/\s+/);
+          if (pm.length < 3) throw new Error("port: нужно ИМЯ ТОЧКА НАПРАВЛЕНИЕ");
+          ports.push({ id: pm[0], at: pm.slice(1, -1).join(" "), dir: pm[pm.length - 1] });
+          return;
+        }
+        const pts = body.split(";").map((s) => s.trim()).filter(Boolean);
+        const prim = { t: kind, pts, s: style.find((w) => w !== "dash") || null, dash: style.includes("dash"), o: opts, str, line: i + 1 };
+        if (!["line", "poly", "tick", "text", "circle"].includes(kind)) throw new Error("неизвестная команда «" + kind + "»");
+        if ((kind === "line" && pts.length < 2) || (kind === "poly" && pts.length < 3)) throw new Error("мало точек");
+        if ((kind === "tick" || kind === "text" || kind === "circle") && pts.length !== 1) throw new Error("нужна одна точка");
+        if (kind === "text" && str === null) throw new Error("текст пишется в кавычках");
+        prims.push(prim);
+      } catch (e) {
+        errors.push("строка " + (i + 1) + ": " + e.message);
+      }
+    });
+    return { prims, ports, errors };
+  };
+
+  // Базис экземпляра: u — направление, v — ось засечки, w — второе направление и т.д.
+  V.basis = function (el) {
+    const dir = el.dir || 0, dir2 = el.dir2 === undefined || el.dir2 === null ? dir + 90 : el.dir2;
+    return {
+      u: V.vec(dir), v: V.vec(V.tickAxis(dir, el.tick)),
+      w: V.vec(dir2), vw: V.vec(V.tickAxis(dir2, el.tick2)),
+      x: V.vec(0), y: V.vec(30), z: V.vec(90),
+    };
+  };
+
+  V.envFor = function (el, tpl) {
+    const env = Object.assign({}, V.basis(el));
+    env.L = el.L !== undefined ? +el.L : +tpl.L || 10;
+    env.L2 = el.L2 !== undefined ? +el.L2 : +tpl.L2 || 0;
+    env.T = V.TICK;
+    for (const p of tpl.params || []) {
+      const val = el.params && el.params[p.k] !== undefined ? el.params[p.k] : p.def;
+      const num = parseFloat(String(val).replace(",", "."));
+      if (/^[A-Za-z_]\w*$/.test(p.k) && !(p.k in env) && isFinite(num) && /^-?[\d.,]+$/.test(String(val).trim())) env[p.k] = num;
+    }
+    return env;
+  };
+
+  V.fillText = function (s, el, tpl, extra) {
+    return String(s).replace(/\{(\w+)\}/g, (all, k) => {
+      if (extra && extra[k] !== undefined) return extra[k];
+      if (el.params && el.params[k] !== undefined) return el.params[k];
+      const p = (tpl.params || []).find((q) => q.k === k);
+      if (p) return p.def;
+      if (k === "L") return el.L;
+      return "";
+    });
+  };
+
+  // Геометрия экземпляра в координатах листа
+  V.geometry = function (el, tpl, extra) {
+    const parsed = tpl._parsed || (tpl._parsed = V.parseDSL(tpl.dsl));
+    const env = V.envFor(el, tpl);
+    const o = [el.x, el.y];
+    const P = (src) => { const p = V.point(src, env); return [o[0] + p[0], o[1] + p[1]]; };
+    const shapes = [];
+    for (const pr of parsed.prims) {
+      try {
+        if (pr.t === "line" || pr.t === "poly") {
+          shapes.push({ t: pr.t, pts: pr.pts.map(P), s: pr.s || (pr.t === "poly" ? "duct" : "duct"), dash: pr.dash, fill: pr.o.fill || "none" });
+        } else if (pr.t === "tick") {
+          const c = P(pr.pts[0]);
+          const ax = env[pr.o.axis || "v"] || env.v;
+          const h = V.TICK / 2;
+          shapes.push({ t: "line", pts: [[c[0] - ax[0] * h, c[1] - ax[1] * h], [c[0] + ax[0] * h, c[1] + ax[1] * h]], s: "duct" });
+        } else if (pr.t === "text") {
+          let sz = 5;
+          try { sz = pr.o.size ? +V.evalExpr(pr.o.size, env) : 5; } catch (e) { sz = 5; }
+          shapes.push({ t: "text", at: P(pr.pts[0]), text: V.fillText(pr.str, el, tpl, extra), size: sz > 0 ? sz : 5, anchor: pr.o.anchor || "start", s: pr.s || "ink" });
+        } else if (pr.t === "circle") {
+          shapes.push({ t: "circle", at: P(pr.pts[0]), r: +(pr.o.r || 1), s: pr.s || "duct", fill: pr.o.fill || "none" });
+        }
+      } catch (e) { /* ошибочная строка шаблона не роняет схему */ }
+    }
+    const ports = [];
+    for (const pt of parsed.ports) {
+      try {
+        const d = V.point(pt.dir, env);
+        ports.push({ id: pt.id, p: P(pt.at), dir: V.angOf(d[0], d[1]) });
+      } catch (e) { /* пропускаем */ }
+    }
+    return { shapes, ports };
+  };
+
+  // Ширина текста (оценка для курсивного шрифта ГОСТ): размер — высота прописных, мм
+  V.textW = (s, size) => String(s).length * size * 0.62;
+  V.fontSize = (size) => size / 0.72;
+
+  V.uid = () => Math.random().toString(36).slice(2, 10);
+  V.clone = (o) => JSON.parse(JSON.stringify(o));
+})(VSB);
+
+</script>
+<script>
+// ---- js/templates.js ----
+// Стандартная библиотека шаблонов. Геометрия — на языке шаблонов (см. core.js / справку в редакторе).
+// Базис: u — направление элемента, v — ось засечки, w — второе направление (отвод, ответвление),
+// vw — ось засечки второго направления, x/y/z — оси схемы (0°, 30°, вверх). L, L2 — длины на схеме, мм.
+(function (V) {
+  const size = (def) => ({ k: "size", label: "Сечение", def: def || "600x300" });
+
+  V.DEFAULT_TEMPLATES = [
+    {
+      id: "duct", name: "Звено воздуховода", cat: "Трасса", dirs: 1, L: 12, chain: true,
+      params: [size(), { k: "len", label: "Длина, мм", def: "1250" }],
+      spec: { on: true, name: "Воздуховод", area: "duct", std: 1250 },
+      dsl: [
+        "line 0 ; L*u duct",
+        "tick 0",
+        "tick L*u",
+        "port a 0 -u",
+        "port b L*u u",
+      ].join("\n"),
+    },
+    {
+      id: "riser", name: "Стояк (Т на конце)", cat: "Трасса", dirs: 1, L: 6, dir: 90,
+      params: [size(), { k: "len", label: "Длина, мм", def: "1250" }],
+      spec: { on: true, name: "Воздуховод", area: "duct", std: 1250 },
+      dsl: [
+        "line 0 ; L*u duct",
+        "tick L*u axis=x",
+        "port a 0 -u",
+      ].join("\n"),
+    },
+    {
+      id: "gap", name: "Разрыв (повтор звеньев)", cat: "Трасса", dirs: 1, L: 14, chain: true,
+      params: [{ k: "count", label: "Подпись над разрывом", def: "" }],
+      spec: { on: false },
+      dsl: [
+        "line 0 ; L*u ink dash",
+        "text L/2*u+1.5*z \"{count}\" size=3.5 anchor=middle",
+        "port a 0 -u",
+        "port b L*u u",
+      ].join("\n"),
+    },
+    {
+      id: "elbow", name: "Отвод", cat: "Фасонные", dirs: 2, L: 4, L2: 4,
+      params: [size(), { k: "angle", label: "Угол, °", def: "90" }],
+      spec: { on: true, name: "Отвод {angle}°", area: "elbow" },
+      dsl: [
+        "line 0 ; L*u ; L*u+L2*w duct",
+        "tick 0",
+        "tick L*u+L2*w axis=vw",
+        "port a 0 -u",
+        "port b L*u+L2*w w",
+      ].join("\n"),
+    },
+    {
+      id: "tee", name: "Тройник", cat: "Фасонные", dirs: 2, L: 10, L2: 5, pivot: "L/2*u",
+      params: [size(), { k: "size2", label: "Ответвление", def: "300x200" }, { k: "len", label: "Длина, мм", def: "1250" }, { k: "len2", label: "Ответвление, мм", def: "100" }],
+      spec: { on: true, name: "Тройник", area: "tee", sizeFmt: "{size}/{size2}/{size}" },
+      dsl: [
+        "line 0 ; L*u duct",
+        "line L/2*u ; L/2*u+L2*w duct",
+        "tick 0",
+        "tick L*u",
+        "tick L/2*u+L2*w axis=vw",
+        "port a 0 -u",
+        "port c L/2*u+L2*w w",
+        "port b L*u u",
+      ].join("\n"),
+    },
+    {
+      id: "cross", name: "Крестовина", cat: "Фасонные", dirs: 2, L: 10, L2: 5, pivot: "L/2*u",
+      params: [size(), { k: "size2", label: "Ответвления", def: "300x200" }],
+      spec: { on: true, name: "Крестовина", area: "none", sizeFmt: "{size}/{size2}" },
+      dsl: [
+        "line 0 ; L*u duct",
+        "line L/2*u-L2*w ; L/2*u+L2*w duct",
+        "tick 0",
+        "tick L*u",
+        "tick L/2*u+L2*w axis=vw",
+        "tick L/2*u-L2*w axis=vw",
+        "port a 0 -u",
+        "port c L/2*u+L2*w w",
+        "port d L/2*u-L2*w -w",
+        "port b L*u u",
+      ].join("\n"),
+    },
+    {
+      id: "trans", name: "Переход", cat: "Фасонные", dirs: 1, L: 6, chain: true,
+      params: [size("600x300"), { k: "size2", label: "Выход", def: "400x300" }, { k: "len", label: "Длина, мм", def: "350" }],
+      spec: { on: true, name: "Переход", area: "trans", sizeFmt: "{size}/{size2}" },
+      dsl: [
+        "line 0 ; L*u duct",
+        "poly 0 ; L*u+2.1*v ; L*u-2.1*v duct",
+        "tick 0",
+        "port a 0 -u",
+        "port b L*u u",
+      ].join("\n"),
+    },
+    {
+      id: "insert", name: "Короткая вставка (КП, АВК)", cat: "Арматура", dirs: 1, L: 1.5, chain: true,
+      params: [{ k: "mark", label: "Наименование", def: "КП-НО" }, size("500x500"), { k: "len", label: "Длина, мм", def: "250" }],
+      spec: { on: true, name: "{mark}", area: "duct" },
+      dsl: [
+        "line 0 ; L*u duct",
+        "tick 0",
+        "tick L*u",
+        "port a 0 -u",
+        "port b L*u u",
+      ].join("\n"),
+    },
+    {
+      id: "damper-end", name: "Клапан на конце ветки", cat: "Арматура", dirs: 1, L: 4,
+      params: [{ k: "mark", label: "Марка", def: "Сигмавент-120-НЗ(КЛ)" }, size("700x300")],
+      spec: { on: true, name: "{mark}", area: "none" },
+      dsl: [
+        "# вторая засечка торца ветки",
+        "tick 1.44*u",
+        "# отвод к клапану вдоль оси засечки, за 4 мм до торца",
+        "line -L*u ; -L*u+4*v duct",
+        "tick -L*u+4*v axis=u",
+        "# ромб клапана в горизонтальной плоскости",
+        "poly -L*u+4*v+0.5*z-1*x ; -L*u+4*v+0.5*z+3*x ; -L*u+4*v+0.5*z+3*x+4*y ; -L*u+4*v+0.5*z-1*x+4*y duct fill=black",
+        "port a 0 -u",
+      ].join("\n"),
+    },
+    {
+      id: "damper", name: "Клапан (ромб)", cat: "Арматура", dirs: 1, L: 4,
+      params: [{ k: "mark", label: "Марка", def: "Сигмавент-120-НЗ(КЛ)" }, size("700x300")],
+      spec: { on: true, name: "{mark}", area: "none" },
+      dsl: [
+        "poly 0 ; 4*x ; 4*x+4*y ; 4*y duct fill=black",
+        "port a 0 -u",
+      ].join("\n"),
+    },
+    {
+      id: "label", name: "Надпись", cat: "Оформление", dirs: 1, L: 0,
+      params: [{ k: "text", label: "Текст", def: "на кровлю" }, { k: "h", label: "Высота, мм", def: "5" }],
+      spec: { on: false },
+      dsl: "text 0 \"{text}\" size=h",
+    },
+    {
+      id: "marker", name: "Буква перехода (а, б)", cat: "Оформление", dirs: 1, L: 0,
+      params: [{ k: "text", label: "Буква", def: "а" }],
+      spec: { on: false },
+      dsl: "text 0 \"{text}\" size=5",
+    },
+    {
+      id: "title", name: "Заголовок системы", cat: "Оформление", dirs: 1, L: 0,
+      params: [{ k: "text", label: "Текст", def: "ДВ1а" }],
+      spec: { on: false },
+      dsl: "text 0 \"{text}\" size=6 anchor=middle",
+    },
+    {
+      id: "level", name: "Отметка уровня", cat: "Оформление", dirs: 1, L: 12,
+      params: [{ k: "text", label: "Отметка", def: "-2,925" }],
+      spec: { on: false },
+      dsl: [
+        "poly 0 ; -1.2*x+2*z ; 1.2*x+2*z ink",
+        "line 0 ; 0+2*z ink",
+        "line -1.2*x+2*z ; L*x+2*z ink",
+        "text 0.8*x+2.6*z \"{text}\" size=3",
+      ].join("\n"),
+    },
+    {
+      id: "dots", name: "Пунктирная связь", cat: "Оформление", dirs: 1, L: 40,
+      params: [],
+      spec: { on: false },
+      dsl: "line 0 ; L*u ink dash",
+    },
+  ];
+})(VSB);
+
+</script>
+<script>
+// ---- js/model.js ----
+// Модель: библиотека шаблонов, схема (листы A4), история правок, связи, нумерация, спецификация.
+(function (V) {
+  V.A4 = { P: [210, 297], L: [297, 210] };
+  V.FRAME = { left: 20, top: 5, right: 5, bottom: 5 };
+  const LS_LIB = "vsb.library.v1", LS_SCHEME = "vsb.autosave.v1";
+
+  const store = {
+    get(k) { try { return localStorage.getItem(k); } catch (e) { return null; } },
+    set(k, v) { try { localStorage.setItem(k, v); } catch (e) { /* нет хранилища — работаем без автосохранения */ } },
+  };
+  V.store = store;
+
+  // ---------- библиотека ----------
+  V.lib = {};
+  V.userLib = [];
+  V.prepTpl = (t) => { const c = V.clone(t); delete c._parsed; return c; };
+  V.loadLibrary = function () {
+    V.lib = {};
+    for (const t of V.DEFAULT_TEMPLATES) V.lib[t.id] = Object.assign(V.prepTpl(t), { builtin: true });
+    try { V.userLib = JSON.parse(store.get(LS_LIB) || "[]"); } catch (e) { V.userLib = []; }
+    for (const t of V.userLib) V.lib[t.id] = Object.assign(V.prepTpl(t), { builtin: false, modified: !!V.DEFAULT_TEMPLATES.find((d) => d.id === t.id) });
+  };
+  V.saveLibrary = () => store.set(LS_LIB, JSON.stringify(V.userLib));
+  V.putTemplate = function (t) {
+    const c = V.prepTpl(t);
+    delete c.builtin; delete c.modified;
+    V.userLib = V.userLib.filter((x) => x.id !== c.id).concat([c]);
+    V.saveLibrary();
+    V.loadLibrary();
+  };
+  V.removeTemplate = function (id) {
+    V.userLib = V.userLib.filter((x) => x.id !== id);
+    V.saveLibrary();
+    V.loadLibrary();
+  };
+  V.MISSING = { id: "?", name: "Шаблон не найден", cat: "", dirs: 1, L: 6, params: [], spec: { on: false }, dsl: "line 0 ; L*u ink dash\ntext 0 \"?\" size=3" };
+  V.tpl = (id) => V.lib[id] || V.MISSING;
+
+  // ---------- схема ----------
+  V.newScheme = () => ({
+    v: 1,
+    title: "Новая схема",
+    settings: { steel: "Оцинк.", mm: "0,8", flange: "шина 20", std: 1250 },
+    sheets: [{ id: V.uid(), name: "Лист 1", orient: "P", frame: true, items: [] }],
+    cur: 0,
+  });
+  V.scheme = null;
+  V.sheet = () => V.scheme.sheets[Math.min(V.scheme.cur || 0, V.scheme.sheets.length - 1)];
+  V.sheetSize = (sh) => V.A4[sh.orient === "L" ? "L" : "P"];
+  V.findItem = (id) => {
+    for (const sh of V.scheme.sheets) for (const it of sh.items) if (it.id === id) return it;
+    return null;
+  };
+
+  // ---------- история ----------
+  V.hist = { undo: [], redo: [] };
+  V.listeners = [];
+  V.onChange = (fn) => V.listeners.push(fn);
+  let saveTimer = null;
+  V.changed = function (opts) {
+    V._spec = null;
+    if (saveTimer) clearTimeout(saveTimer);
+    saveTimer = setTimeout(() => store.set(LS_SCHEME, JSON.stringify(V.scheme)), 400);
+    V.listeners.forEach((fn) => fn(opts || {}));
+  };
+  V.edit = function (fn) {
+    V.hist.undo.push(JSON.stringify(V.scheme));
+    if (V.hist.undo.length > 150) V.hist.undo.shift();
+    V.hist.redo = [];
+    fn();
+    V.changed();
+  };
+  V.undo = function () {
+    if (!V.hist.undo.length) return;
+    V.hist.redo.push(JSON.stringify(V.scheme));
+    V.scheme = JSON.parse(V.hist.undo.pop());
+    V.changed({ history: true });
+  };
+  V.redo = function () {
+    if (!V.hist.redo.length) return;
+    V.hist.undo.push(JSON.stringify(V.scheme));
+    V.scheme = JSON.parse(V.hist.redo.pop());
+    V.changed({ history: true });
+  };
+  V.setScheme = function (s, keepHistory) {
+    V.scheme = s;
+    if (!s.settings) s.settings = V.newScheme().settings;
+    for (const sh of s.sheets) { if (!sh.orient) sh.orient = "P"; if (sh.frame === undefined) sh.frame = true; }
+    if (!keepHistory) V.hist = { undo: [], redo: [] };
+    V.changed({ history: true });
+  };
+  V.loadAutosave = function () {
+    try { const s = JSON.parse(store.get(LS_SCHEME) || "null"); return s && s.sheets ? s : null; } catch (e) { return null; }
+  };
+
+  // ---------- элементы ----------
+  V.makeEl = (tplId, x, y, dir, extra) => V.makeElFrom(V.tpl(tplId), x, y, dir, extra);
+  V.makeElFrom = function (t, x, y, dir, extra) {
+    const el = { id: V.uid(), type: "el", tpl: t.id, x: V.round(x, 0.05), y: V.round(y, 0.05), dir: V.norm(dir === undefined ? (t.dir || 0) : dir), L: t.L, params: {} };
+    if (t.dirs === 2) { el.dir2 = V.norm(el.dir + 90); el.L2 = t.L2; }
+    for (const p of t.params || []) el.params[p.k] = p.def;
+    return Object.assign(el, extra || {});
+  };
+  V.geomOf = (el, extra) => V.geometry(el, V.tpl(el.tpl), extra);
+
+  // все порты листа и признак занятости
+  V.ports = function (sheet) {
+    const out = [];
+    for (const el of sheet.items) {
+      if (el.type !== "el") continue;
+      for (const p of V.geomOf(el).ports) out.push({ el, id: p.id, p: p.p, dir: p.dir });
+    }
+    for (const a of out) a.busy = out.some((b) => b.el !== a.el && V.dist(a.p, b.p) < 0.4);
+    return out;
+  };
+
+  // ---------- спецификация ----------
+  V.parseSize = function (s) {
+    const str = String(s || "").replace(/\s/g, "").replace(/[хХ×*]/g, "x");
+    let m = str.match(/^(\d+(?:[.,]\d+)?)x(\d+(?:[.,]\d+)?)$/);
+    if (m) return { a: parseFloat(m[1].replace(",", ".")), b: parseFloat(m[2].replace(",", ".")) };
+    m = str.match(/^(?:Ø|ø|ф|Ф|d|D)?(\d+(?:[.,]\d+)?)$/);
+    if (m && /^(Ø|ø|ф|Ф|d|D)/.test(str)) return { d: parseFloat(m[1].replace(",", ".")) };
+    return null;
+  };
+  const num = (v) => { const n = parseFloat(String(v === undefined ? "" : v).replace(",", ".")); return isFinite(n) ? n : null; };
+
+  // Формулы helpeng.ru (отвод R=50, припуск 50; переход L=300, припуск 50; тройник с вычетом выреза)
+  V.AREA = {
+    duct(p) {
+      const s = V.parseSize(p.size), L = num(p.len);
+      if (!s || L === null) return null;
+      return s.d ? Math.PI * s.d * L / 1e6 : 2 * (s.a + s.b) * L / 1e6;
+    },
+    elbow(p) {
+      const s = V.parseSize(p.size), ang = num(p.angle);
+      if (!s || s.d || ang === null) return null;
+      const th = ang * Math.PI / 180;
+      return ((s.a + s.b) * th * (2 * 50 + s.a) + 4 * (s.a + s.b) * 50) / 1e6;
+    },
+    trans(p) {
+      const s1 = V.parseSize(p.size), s2 = V.parseSize(p.size2);
+      if (!s1 || !s2 || s1.d || s2.d) return null;
+      const l = 300, pr = 50;
+      const fa = 2 * ((s1.a + s2.a) / 2) * Math.hypot(l, (s1.b - s2.b) / 2);
+      const fb = 2 * ((s1.b + s2.b) / 2) * Math.hypot(l, (s1.a - s2.a) / 2);
+      return (fa + fb + pr * 2 * (s1.a + s1.b) + pr * 2 * (s2.a + s2.b)) / 1e6;
+    },
+    tee(p) {
+      const s1 = V.parseSize(p.size), s2 = V.parseSize(p.size2), L = num(p.len), l2 = num(p.len2);
+      if (!s1 || !s2 || s1.d || s2.d || L === null || l2 === null) return null;
+      return (2 * (s1.a + s1.b) * L + 2 * (s2.a + s2.b) * l2 - s2.a * s2.b) / 1e6;
+    },
+    none() { return null; },
+  };
+  V.AREA_NAMES = { duct: "прямой участок", elbow: "отвод", trans: "переход", tee: "тройник", none: "без площади" };
+  V.round2 = (x) => Math.round((x + 1e-9) * 100) / 100;
+
+  V.specOf = function (el) {
+    const t = V.tpl(el.tpl);
+    if (!t.spec || !t.spec.on || el.nospec) return null;
+    const p = Object.assign({}, ...(t.params || []).map((q) => ({ [q.k]: q.def })), el.params || {});
+    let name = V.fillText(t.spec.name || t.name, el, t);
+    const len = p.len !== undefined ? String(p.len) : "";
+    if (t.spec.area === "duct" && t.spec.std && num(len) !== null && num(len) !== +t.spec.std && /^Воздуховод$/.test(name)) name += " св.фл.";
+    const size = t.spec.sizeFmt ? V.fillText(t.spec.sizeFmt, el, t) : (p.size || "");
+    const area = (V.AREA[t.spec.area] || V.AREA.none)(p);
+    return { key: name + "|" + size + "|" + len, name, size, len, area };
+  };
+
+  // Порядок обхода: от первого элемента листа по связям портов (ответвления раньше продолжения), затем остальные
+  V.traverse = function () {
+    const order = [];
+    const seen = new Set();
+    for (const sh of V.scheme.sheets) {
+      const ports = V.ports(sh);
+      const byEl = new Map();
+      for (const p of ports) { if (!byEl.has(p.el.id)) byEl.set(p.el.id, []); byEl.get(p.el.id).push(p); }
+      const visit = (el) => {
+        const stack = [el];
+        while (stack.length) {
+          const cur = stack.pop();
+          if (seen.has(cur.id)) continue;
+          seen.add(cur.id);
+          order.push(cur);
+          const next = [];
+          for (const p of byEl.get(cur.id) || []) {
+            for (const q of ports) if (q.el !== cur && !seen.has(q.el.id) && V.dist(p.p, q.p) < 0.4) next.push(q.el);
+          }
+          for (let i = next.length - 1; i >= 0; i--) stack.push(next[i]);
+        }
+      };
+      for (const it of sh.items) if (it.type === "el" && !seen.has(it.id)) visit(it);
+    }
+    return order;
+  };
+
+  V.spec = function () {
+    if (V._spec) return V._spec;
+    const rows = [], byKey = new Map(), byEl = new Map();
+    for (const el of V.traverse()) {
+      const s = V.specOf(el);
+      if (!s) continue;
+      if (!byKey.has(s.key)) {
+        const row = { num: rows.length + 1, name: s.name, size: s.size, len: s.len, qty: 0, unit: s.area === null ? null : V.round2(s.area), note: "" };
+        const t = V.tpl(el.tpl);
+        if (t.spec && (t.spec.area === "tee" || t.id === "cross")) row.note = "см. эскиз";
+        rows.push(row);
+        byKey.set(s.key, row);
+      }
+      const row = byKey.get(s.key);
+      row.qty++;
+      byEl.set(el.id, row.num);
+    }
+    for (const r of rows) r.total = r.unit === null ? null : V.round2(r.unit * r.qty);
+    const total = V.round2(rows.reduce((s, r) => s + (r.total || 0), 0));
+    V._spec = { rows, byEl, total };
+    return V._spec;
+  };
+
+  // ---------- выноски ----------
+  V.targetPoint = function (tg) {
+    if (tg.id) {
+      const el = V.findItem(tg.id);
+      if (!el) return null;
+      const g = V.geomOf(el);
+      const line = g.shapes.find((s) => s.t === "line" || s.t === "poly");
+      if (!line) return [el.x, el.y];
+      const a = line.pts[0], b = line.pts[1] || line.pts[0];
+      const t = tg.t === undefined ? 0.5 : tg.t;
+      return [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t];
+    }
+    return [tg.x, tg.y];
+  };
+  V.leaderText = function (ld) {
+    if (ld.text) return ld.text;
+    const sp = V.spec();
+    const nums = [];
+    for (const tg of ld.targets || []) { const n = tg.id ? sp.byEl.get(tg.id) : null; if (n && !nums.includes(n)) nums.push(n); }
+    return nums.length ? nums.join(", ") : "?";
+  };
+  // ---------- автоматические выноски ----------
+  function segSeg(p1, p2, p3, p4) {
+    const d = (a, b, c) => (b[0] - a[0]) * (c[1] - a[1]) - (b[1] - a[1]) * (c[0] - a[0]);
+    const d1 = d(p3, p4, p1), d2 = d(p3, p4, p2), d3 = d(p1, p2, p3), d4 = d(p1, p2, p4);
+    return d1 * d2 < 0 && d3 * d4 < 0;
+  }
+  function segRect(a, b, r) {
+    const inside = (p) => p[0] >= r[0] && p[0] <= r[0] + r[2] && p[1] >= r[1] && p[1] <= r[1] + r[3];
+    if (inside(a) || inside(b)) return true;
+    const c = [[r[0], r[1]], [r[0] + r[2], r[1]], [r[0] + r[2], r[1] + r[3]], [r[0], r[1] + r[3]]];
+    return [0, 1, 2, 3].some((i) => segSeg(a, b, c[i], c[(i + 1) % 4]));
+  }
+  const boxHit = (a, b, m) => !(a[0] + a[2] + m < b[0] || b[0] + b[2] + m < a[0] || a[1] + a[3] + m < b[1] || b[1] + b[3] + m < a[1]);
+
+  // Выноски ко всем деталям листа без выносок: одинаковые звенья подряд — одной выноской-веером
+  V.autoLeaders = function (sheet) {
+    const sp = V.spec();
+    const have = new Set();
+    for (const it of sheet.items) if (it.type === "leader" && !it.text) for (const t of it.targets) if (t.id) have.add(t.id);
+    const onSheet = new Set(sheet.items.map((i) => i.id));
+    const order = V.traverse().filter((el) => onSheet.has(el.id));
+    const portsOf = (el) => V.geomOf(el).ports;
+    const touch = (a, b) => portsOf(a).some((p) => portsOf(b).some((q) => V.dist(p.p, q.p) < 0.4));
+    const groups = [];
+    let cur = null;
+    for (const el of order) {
+      const n = sp.byEl.get(el.id);
+      if (!n || have.has(el.id)) { cur = null; continue; }
+      if (cur && cur.n === n && cur.last.dir === el.dir && touch(cur.last, el)) { cur.els.push(el); cur.last = el; }
+      else { cur = { n, els: [el], last: el }; groups.push(cur); }
+    }
+    // препятствия: линии деталей и уже стоящие выноски
+    const segs = [];
+    for (const it of sheet.items) {
+      if (it.type !== "el") continue;
+      for (const s of V.geomOf(it).shapes) {
+        if (s.pts) for (let i = 1; i < s.pts.length; i++) segs.push([s.pts[i - 1], s.pts[i]]);
+      }
+    }
+    const boxes = [], lines = [];
+    for (const it of sheet.items) {
+      if (it.type !== "el") continue;
+      for (const s of V.geomOf(it).shapes) if (s.t === "text") { const w = V.textW(s.text, s.size); const x0 = s.anchor === "middle" ? s.at[0] - w / 2 : s.anchor === "end" ? s.at[0] - w : s.at[0]; boxes.push([x0, s.at[1] - s.size, w, s.size + 1]); }
+    }
+    for (const it of sheet.items) if (it.type === "leader") { const g = V.leaderGeom(it); boxes.push(g.box); g.lines.forEach((l) => lines.push(l)); }
+    const [W, H] = V.sheetSize(sheet), fr = V.FRAME;
+    const out = [];
+    for (const g of groups) {
+      const targets = g.els.map((el) => ({ id: el.id, t: 0.5 }));
+      const pts = targets.map(V.targetPoint);
+      const c = [pts.reduce((s, p) => s + p[0], 0) / pts.length, pts.reduce((s, p) => s + p[1], 0) / pts.length];
+      const base = { id: V.uid(), type: "leader", targets, sx: 0, sy: 0, size: 5, text: "", text2: g.els.length > 1 ? g.els.length + "шт" : "", side: "auto" };
+      let best = null;
+      for (const r of [9, 13, 17, 22, 28, 35]) {
+        for (const [kx, ky] of [[1, -0.7], [-1, -0.7], [1, 0.7], [-1, 0.7], [0.35, -1], [-0.35, -1], [0.35, 1], [-0.35, 1]]) {
+          const ld = Object.assign({}, base, { sx: V.round(c[0] + kx * r, 0.5), sy: V.round(c[1] + ky * r, 0.5) });
+          const lg = V.leaderGeom(ld);
+          const b = lg.box;
+          let cost = r;
+          if (b[0] < fr.left + 1 || b[1] < fr.top + 1 || b[0] + b[2] > W - fr.right - 1 || b[1] + b[3] > H - fr.bottom - 1) cost += 1000;
+          for (const s of segs) if (segRect(s[0], s[1], b)) cost += 300;
+          for (const ob of boxes) if (boxHit(ob, b, 1)) cost += 400;
+          for (const l of lg.lines.slice(g.els.length ? lg.lines.length - pts.length : 0)) for (const ob of boxes) if (segRect(l[0], l[1], ob)) cost += 150;
+          for (const ln of lines) if (segRect(ln[0], ln[1], b)) cost += 150;
+          // лучи к деталям не должны резать собственные подписи
+          const own = lg.texts.map((t) => [t.at[0] - 0.3, t.at[1] - t.size, V.textW(t.text, t.size) + 0.6, t.size + 0.6]);
+          for (const l of lg.lines.slice(lg.lines.length - pts.length)) for (const ob of own) if (segRect(l[0], l[1], ob)) cost += 200;
+          if (!best || cost < best.cost) best = { cost, ld, lg };
+        }
+        if (best && best.cost < 100) break;
+      }
+      boxes.push(best.lg.box);
+      best.lg.lines.forEach((l) => lines.push(l));
+      out.push(best.ld);
+    }
+    return out;
+  };
+
+  // геометрия выноски: полка, текст, линии к целям
+  V.leaderGeom = function (ld) {
+    const h = ld.size || 5;
+    const t1 = V.leaderText(ld), t2 = ld.text2 || "";
+    const w = Math.max(V.textW(t1, h), V.textW(t2, h)) + 6;
+    const pts = (ld.targets || []).map(V.targetPoint).filter(Boolean);
+    const cx = pts.length ? pts.reduce((s, p) => s + p[0], 0) / pts.length : ld.sx + 1;
+    const side = ld.side && ld.side !== "auto" ? ld.side : cx >= ld.sx ? "left" : "right"; // куда уходит полка
+    const x2 = side === "left" ? ld.sx - w : ld.sx + w;
+    const lines = [[[ld.sx, ld.sy], [x2, ld.sy]]];
+    const texts = [{ at: [Math.min(ld.sx, x2) + 2, ld.sy - 1.2], text: t1, size: h }];
+    if (t2) {
+      const y2 = ld.sy + h * 1.9;
+      lines.push([[ld.sx, ld.sy], [ld.sx, y2]], [[ld.sx, y2], [x2, y2]]);
+      texts.push({ at: [Math.min(ld.sx, x2) + 2, y2 - 1.2], text: t2, size: h });
+    }
+    for (const p of pts) lines.push([[ld.sx, ld.sy], p]);
+    return { lines, texts, box: [Math.min(ld.sx, x2), ld.sy - h - 2, Math.abs(x2 - ld.sx), (t2 ? h * 1.9 : 0) + h + 3] };
+  };
+})(VSB);
+
+</script>
+<script>
+// ---- js/render.js ----
+// Отрисовка листа в SVG-строку (экран, экспорт, печать, автотесты)
+(function (V) {
+  const esc = (s) => String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+  V.esc = esc;
+  const f = (n) => (Math.round(n * 1000) / 1000).toString();
+  const pts = (arr) => arr.map((p) => f(p[0]) + "," + f(p[1])).join(" ");
+  const DASH = "0.6 2.2";
+
+  function shapeSvg(s, over) {
+    const st = V.STYLE[s.s] || V.STYLE.duct;
+    const stroke = over ? over.stroke : st.stroke;
+    const width = over ? over.width : st.width;
+    if (s.t === "line") {
+      return `<polyline points="${pts(s.pts)}" fill="none" stroke="${stroke}" stroke-width="${width}" stroke-linecap="round" stroke-linejoin="round"${s.dash && !over ? ` stroke-dasharray="${DASH}"` : ""}/>`;
+    }
+    if (s.t === "poly") {
+      const fill = over ? "none" : s.fill === "black" ? "#000" : s.fill === "white" ? "#fff" : "none";
+      return `<polygon points="${pts(s.pts)}" fill="${fill}" stroke="${stroke}" stroke-width="${width}" stroke-linejoin="round"/>`;
+    }
+    if (s.t === "circle") {
+      const fill = over ? "none" : s.fill === "black" ? "#000" : s.fill === "white" ? "#fff" : "none";
+      return `<circle cx="${f(s.at[0])}" cy="${f(s.at[1])}" r="${f(s.r)}" fill="${fill}" stroke="${stroke}" stroke-width="${width}"/>`;
+    }
+    if (s.t === "text") {
+      if (over) {
+        const w = V.textW(s.text, s.size), x0 = s.anchor === "middle" ? s.at[0] - w / 2 : s.anchor === "end" ? s.at[0] - w : s.at[0];
+        return `<rect x="${f(x0 - 0.5)}" y="${f(s.at[1] - s.size - 0.5)}" width="${f(w + 1)}" height="${f(s.size + 1.5)}" fill="none" stroke="${stroke}" stroke-width="${width}"/>`;
+      }
+      return textSvg(s.at, s.text, s.size, s.anchor);
+    }
+    return "";
+  }
+  function textSvg(at, text, size, anchor) {
+    return `<text x="${f(at[0])}" y="${f(at[1])}" font-family="${esc(V.FONT)}" font-style="italic" font-size="${f(V.fontSize(size))}" text-anchor="${anchor || "start"}" fill="#000">${esc(text)}</text>`;
+  }
+  V.textSvg = textSvg;
+
+  // Габарит фигур (для выделения рамкой и вписывания)
+  V.shapesBox = function (shapes) {
+    let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
+    const addP = (p) => { x0 = Math.min(x0, p[0]); y0 = Math.min(y0, p[1]); x1 = Math.max(x1, p[0]); y1 = Math.max(y1, p[1]); };
+    for (const s of shapes) {
+      if (s.pts) s.pts.forEach(addP);
+      if (s.t === "circle") { addP([s.at[0] - s.r, s.at[1] - s.r]); addP([s.at[0] + s.r, s.at[1] + s.r]); }
+      if (s.t === "text") {
+        const w = V.textW(s.text, s.size), xa = s.anchor === "middle" ? s.at[0] - w / 2 : s.anchor === "end" ? s.at[0] - w : s.at[0];
+        addP([xa, s.at[1] - s.size]); addP([xa + w, s.at[1]]);
+      }
+    }
+    return isFinite(x0) ? [x0, y0, x1, y1] : null;
+  };
+
+  // Фигуры, по которым ловится щелчок (широкая прозрачная обводка)
+  function hitSvg(shapes) {
+    const parts = [];
+    for (const s of shapes) {
+      if (s.t === "line" || s.t === "poly") parts.push(`<polyline points="${pts(s.t === "poly" ? s.pts.concat([s.pts[0]]) : s.pts)}" fill="none" stroke="transparent" stroke-width="2.6" stroke-linecap="round"/>`);
+      if (s.t === "circle") parts.push(`<circle cx="${f(s.at[0])}" cy="${f(s.at[1])}" r="${f(s.r + 1)}" fill="transparent"/>`);
+      if (s.t === "text") {
+        const w = V.textW(s.text, s.size), x0 = s.anchor === "middle" ? s.at[0] - w / 2 : s.anchor === "end" ? s.at[0] - w : s.at[0];
+        parts.push(`<rect x="${f(x0)}" y="${f(s.at[1] - s.size)}" width="${f(w)}" height="${f(s.size + 1)}" fill="transparent"/>`);
+      }
+    }
+    return parts.join("");
+  }
+
+  V.leaderShapes = function (ld) {
+    const g = V.leaderGeom(ld);
+    return g.lines.map((l) => ({ t: "line", pts: l, s: "ink" })).concat(g.texts.map((t) => ({ t: "text", at: t.at, text: t.text, size: t.size, anchor: "start", s: "ink" })));
+  };
+
+  V.itemShapes = function (it) {
+    if (it.type === "leader") return V.leaderShapes(it);
+    if (it.type === "el") {
+      const sp = V.spec();
+      return V.geomOf(it, { pos: sp.byEl.get(it.id) || "" }).shapes;
+    }
+    return [];
+  };
+
+  // Сетка аксонометрии: линии 0°, 30° и 90° через 5 мм
+  function gridSvg(W, H) {
+    const st = `stroke="#dfe6f2" stroke-width="0.12"`;
+    const out = [];
+    for (let y = 5; y < H; y += 5) out.push(`<line x1="0" y1="${y}" x2="${W}" y2="${y}" ${st}/>`);
+    for (let x = 5; x < W; x += 5) out.push(`<line x1="${x}" y1="0" x2="${x}" y2="${H}" ${st}/>`);
+    const k = Math.tan(Math.PI / 6);
+    for (let c = -W; c < H + W * k; c += 5 / Math.cos(Math.PI / 6)) {
+      // y = c - x*tan30
+      const xa = 0, ya = c, xb = W, yb = c - W * k;
+      out.push(`<line x1="${f(xa)}" y1="${f(ya)}" x2="${f(xb)}" y2="${f(yb)}" ${st}/>`);
+    }
+    return out.join("");
+  }
+
+  // opts: {ui, sel:Set, hover, preview:[items], ports:true, grid:true, highlight:Set}
+  V.renderSheet = function (sheet, opts) {
+    opts = opts || {};
+    const [W, H] = V.sheetSize(sheet);
+    const out = [];
+    if (opts.ui) {
+      out.push(`<rect x="0" y="0" width="${W}" height="${H}" fill="#fff" class="paper"/>`);
+      if (opts.grid) out.push(`<g class="grid" pointer-events="none">${gridSvg(W, H)}</g>`);
+    } else {
+      out.push(`<rect x="0" y="0" width="${W}" height="${H}" fill="#fff"/>`);
+    }
+    if (sheet.frame) {
+      const fr = V.FRAME;
+      out.push(`<rect x="${fr.left}" y="${fr.top}" width="${W - fr.left - fr.right}" height="${H - fr.top - fr.bottom}" fill="none" stroke="#000" stroke-width="0.3" pointer-events="none"/>`);
+    }
+    const sel = opts.sel || new Set();
+    const hl = opts.highlight || new Set();
+    for (const it of sheet.items) {
+      let shapes;
+      try { shapes = V.itemShapes(it); } catch (e) { shapes = []; }
+      const isSel = sel.has(it.id), isHl = hl.has(it.id);
+      if (opts.ui && (isSel || isHl || opts.hover === it.id)) {
+        const over = { stroke: isSel ? "#ff8a00" : isHl ? "#26c281" : "#ffd27a", width: 1.3 };
+        out.push(`<g pointer-events="none" opacity="0.75">${shapes.map((s) => shapeSvg(s, over)).join("")}</g>`);
+      }
+      out.push(`<g${opts.ui ? ` data-id="${it.id}" class="item"` : ""}>${shapes.map((s) => shapeSvg(s)).join("")}${opts.ui ? hitSvg(shapes) : ""}</g>`);
+    }
+    if (opts.preview) {
+      for (const it of opts.preview) {
+        let shapes = [];
+        try { shapes = V.itemShapes(it); } catch (e) { /* нет геометрии */ }
+        out.push(`<g pointer-events="none" opacity="0.55">${shapes.map((s) => shapeSvg(s)).join("")}</g>`);
+      }
+    }
+    if (opts.ui && opts.ports) {
+      const free = V.ports(sheet).filter((p) => !p.busy);
+      out.push(`<g pointer-events="none">${free.map((p) => `<circle cx="${f(p.p[0])}" cy="${f(p.p[1])}" r="0.9" fill="#fff" stroke="#26c281" stroke-width="0.3"/>`).join("")}</g>`);
+    }
+    if (opts.extra) out.push(opts.extra);
+    return out.join("");
+  };
+
+  // Самостоятельный SVG листа для экспорта (размер в мм)
+  V.sheetSvgDoc = function (sheet) {
+    const [W, H] = V.sheetSize(sheet);
+    return `<svg xmlns="http://www.w3.org/2000/svg" width="${W}mm" height="${H}mm" viewBox="0 0 ${W} ${H}">${V.renderSheet(sheet, {})}</svg>`;
+  };
+
+  // Мини-иконка шаблона для палитры
+  V.templateIcon = function (t, w, h) {
+    const el = V.makeElFrom(t, 0, 0, t.dir !== undefined ? t.dir : t.dirs === 2 ? 0 : 30);
+    if (t.dirs === 2) el.dir2 = 90;
+    let shapes = [];
+    try { shapes = V.geometry(el, t, { pos: "" }).shapes; } catch (e) { shapes = []; }
+    const b = V.shapesBox(shapes) || [-1, -1, 1, 1];
+    const pad = 1.5, bw = Math.max(b[2] - b[0], 2), bh = Math.max(b[3] - b[1], 2);
+    return `<svg xmlns="http://www.w3.org/2000/svg" width="${w}" height="${h}" viewBox="${f(b[0] - pad)} ${f(b[1] - pad)} ${f(bw + 2 * pad)} ${f(bh + 2 * pad)}">${shapes.map((s) => shapeSvg(s)).join("")}</svg>`;
+  };
+  V.shapeSvg = shapeSvg;
+})(VSB);
+
+</script>
+<script>
+// ---- js/demo.js ----
+// Демо-схема: фрагмент ДВ1а, собранный из шаблонов библиотеки. Размеры — пример.
+(function (V) {
+  // Цепочка: ставит элементы друг за другом по выходному порту
+  V.chain = function (sheet, start, dir) {
+    let p = start, d = dir;
+    const api = {
+      add(tplId, opts) {
+        const el = V.makeEl(tplId, p[0], p[1], d, opts && opts.el);
+        if (opts && opts.params) Object.assign(el.params, opts.params);
+        sheet.items.push(el);
+        const out = V.geomOf(el).ports.find((x) => x.id === "b");
+        if (out) { p = out.p; d = out.dir; }
+        return el;
+      },
+      turn(dir2, params, L) {
+        return api.add("elbow", { el: Object.assign({ dir2 }, L ? { L: L, L2: L } : {}), params });
+      },
+      at() { return p; },
+      dir() { return d; },
+    };
+    return api;
+  };
+
+  function leader(sheet, el, dx, dy, extra) {
+    const ld = Object.assign({ id: V.uid(), type: "leader", targets: [{ id: el.id, t: 0.5 }], sx: 0, sy: 0, size: 5, text: "", text2: "" }, extra || {});
+    const p = V.targetPoint(ld.targets[0]);
+    ld.sx = V.round(p[0] + dx, 0.5);
+    ld.sy = V.round(p[1] + dy, 0.5);
+    sheet.items.push(ld);
+    return ld;
+  }
+
+  V.demoScheme = function () {
+    const s = V.newScheme();
+    s.title = "ДВ1а (пример)";
+    const sh = s.sheets[0];
+    sh.name = "ДВ1а — лист 1";
+    sh.orient = "P";
+    V.scheme = s; // для геометрии выносок
+
+    sh.items.push(V.makeEl("title", 105, 24, 0, { params: { text: "ДВ1а" } }));
+
+    const P0 = [150, 46];
+    const riser = V.makeEl("riser", P0[0], P0[1], 90, { params: { size: "1700x650", len: "1250" } });
+    sh.items.push(riser);
+
+    const c = V.chain(sh, P0, 210);
+    const e2 = c.add("insert", { params: { mark: "Сигмавент-60-НО", size: "750x650", len: "250" } });
+    const e3 = c.add("trans", { params: { size: "1700x650", size2: "1400x400" } });
+    const e4 = c.add("insert", { params: { mark: "Гибкая вставка", size: "1400x400", len: "150" } });
+    const d1 = c.add("duct", { el: { L: 9 }, params: { size: "1400x400", len: "1250" } });
+    const at = d1.x, aty = d1.y;
+    const dmp = V.makeEl("damper", 0, 0, 0, { params: { mark: "Сигмавент-120-НЗ(КЛ)", size: "1400x400" } });
+    const mid = V.geomOf(d1).shapes[0].pts;
+    const cx = (mid[0][0] + mid[1][0]) / 2, cy = (mid[0][1] + mid[1][1]) / 2;
+    const half = V.vec(0).map((v, i) => 2 * v + 2 * V.vec(30)[i]);
+    dmp.x = V.round(cx - half[0], 0.05); dmp.y = V.round(cy - half[1], 0.05);
+    sh.items.push(dmp);
+    const d2 = c.add("duct", { params: { size: "1400x400", len: "1250" } });
+    const el7 = c.turn(250, { size: "1400x400", angle: "45" });
+    const d3 = c.add("duct", { el: { L: 11 }, params: { size: "1400x400", len: "1250" } });
+    c.add("duct", { el: { L: 11 }, params: { size: "1400x400", len: "1250" } });
+    c.turn(210, { size: "1400x400", angle: "45" });
+    c.add("duct", { params: { size: "1400x400", len: "1250" } });
+    const el9 = c.turn(315, { size: "1400x400", angle: "90" });
+    const d5 = c.add("duct", { el: { L: 11 }, params: { size: "1400x400", len: "1250" } });
+    c.add("duct", { el: { L: 11 }, params: { size: "1400x400", len: "1250" } });
+    c.add("duct", { el: { L: 11 }, params: { size: "1400x400", len: "1250" } });
+    c.turn(0, { size: "1400x400", angle: "45" });
+    const d6 = c.add("duct", { el: { L: 7 }, params: { size: "1400x400", len: "650" } });
+    const el11 = c.turn(210, { size: "1400x400", angle: "90" }, 3);
+    c.add("duct", { params: { size: "1400x400", len: "1250" } });
+    c.add("duct", { params: { size: "1400x400", len: "1250" } });
+    const tee = c.add("tee", { el: { dir2: 180, L: 10, L2: 4 }, params: { size: "1400x400", size2: "700x400", len: "1250", len2: "150" } });
+    const tr2 = c.add("trans", { params: { size: "1400x400", size2: "800x500" } });
+    const d8 = c.add("duct", { el: { L: 12 }, params: { size: "800x500", len: "1250" } });
+    c.add("duct", { el: { L: 12 }, params: { size: "800x500", len: "1250" } });
+    const gap1 = c.add("gap", { el: { L: 12 }, params: { count: "" } });
+    const dLast = c.add("duct", { el: { L: 12 }, params: { size: "800x500", len: "1250" } });
+    const mk = V.makeEl("marker", c.at()[0] - 6, c.at()[1] + 7, 0, { params: { text: "б" } });
+    sh.items.push(mk);
+
+    // ответвление тройника на запад
+    const br = V.geomOf(tee).ports.find((p) => p.id === "c");
+    const cb = V.chain(sh, br.p, br.dir);
+    const b1 = cb.add("duct", { el: { L: 12 }, params: { size: "700x400", len: "1250" } });
+    cb.add("duct", { el: { L: 12 }, params: { size: "700x400", len: "1250" } });
+    cb.add("gap", { el: { L: 14 } });
+    cb.add("duct", { el: { L: 12 }, params: { size: "700x400", len: "1250" } });
+    const b5 = cb.add("duct", { el: { L: 12 }, params: { size: "700x400", len: "1250" } });
+    const bend = cb.turn(30, { size: "700x400", angle: "90" });
+    const b6 = cb.add("duct", { el: { L: 12 }, params: { size: "700x300", len: "1250" } });
+    cb.add("duct", { el: { L: 12 }, params: { size: "700x300", len: "1250" } });
+    const b7 = cb.add("duct", { el: { L: 7 }, params: { size: "700x300", len: "500" } });
+    const dend = cb.add("damper-end", { params: { mark: "Сигмавент-120-НЗ(КЛ)", size: "700x300" } });
+
+    // надписи и выноски: «на кровлю» вручную, номера позиций — автоматически
+    leader(sh, riser, -16, -6, { targets: [{ id: riser.id, t: 1 }], text: "на кровлю", size: 4 });
+    V._spec = null;
+    sh.items.push(...V.autoLeaders(sh));
+    sh.items.push(V.makeEl("label", 22, 285, 0, { params: { text: "Размеры и марки — пример, проверьте по проекту", h: "2.5" } }));
+
+    // Лист 2 — альбомный: продолжение «б»
+    const sh2 = { id: V.uid(), name: "ДВ1а — лист 2", orient: "L", frame: true, items: [] };
+    s.sheets.push(sh2);
+    sh2.items.push(V.makeEl("title", 148, 22, 0, { params: { text: "ДВ1а" } }));
+    sh2.items.push(V.makeEl("marker", 262, 40, 0, { params: { text: "б" } }));
+    const c2 = V.chain(sh2, [258, 44], 210);
+    const f1 = c2.add("duct", { params: { size: "800x500", len: "1250" } });
+    c2.add("duct", { params: { size: "800x500", len: "1250" } });
+    c2.add("duct", { params: { size: "800x500", len: "1250" } });
+    c2.add("duct", { params: { size: "800x500", len: "1250" } });
+    const t2 = c2.add("trans", { params: { size: "800x500", size2: "700x400" } });
+    const f2 = c2.turn(180, { size: "700x400", angle: "45" });
+    const g1 = c2.add("duct", { params: { size: "700x400", len: "1250" } });
+    c2.add("gap", { el: { L: 14 }, params: { count: "" } });
+    c2.add("duct", { params: { size: "700x400", len: "1250" } });
+    c2.add("duct", { params: { size: "700x400", len: "1250" } });
+    const g4 = c2.add("duct", { el: { L: 8 }, params: { size: "700x400", len: "750" } });
+    const end2 = c2.add("damper-end", { params: { mark: "Сигмавент-120-НЗ(КЛ)", size: "700x400" } });
+    V._spec = null;
+    sh2.items.push(...V.autoLeaders(sh2));
+    V.scheme = null;
+    V._spec = null;
+    return s;
+  };
+})(VSB);
+
+</script>
+<script>
+// ---- js/io.js ----
+// Файлы: схема .json, экспорт SVG / PNG / DXF / CSV, печать в PDF, библиотека шаблонов
+(function (V) {
+  const io = (V.io = {});
+  let schemeHandle = null; // дескриптор файла для повторного «Сохранить» (Chrome/Edge)
+
+  const safeName = (s) => String(s || "схема").replace(/[\\/:*?"<>|]+/g, "_").trim() || "схема";
+
+  io.toast = function (msg) {
+    if (typeof document === "undefined") return;
+    let box = document.querySelector(".toasts");
+    if (!box) { box = document.createElement("div"); box.className = "toasts"; document.body.appendChild(box); }
+    const t = document.createElement("div");
+    t.className = "toast";
+    t.textContent = msg;
+    box.appendChild(t);
+    setTimeout(() => t.remove(), 2600);
+  };
+
+  // Сохранение: диалог «Сохранить как» в Chrome/Edge, иначе обычная загрузка в «Загрузки»
+  io.saveFile = async function (name, data, mime, ext, handle) {
+    const blob = data instanceof Blob ? data : new Blob([data], { type: mime });
+    if (window.showSaveFilePicker) {
+      try {
+        const h = handle || (await window.showSaveFilePicker({ suggestedName: name, types: [{ description: ext.toUpperCase(), accept: { [mime]: ["." + ext] } }] }));
+        const w = await h.createWritable();
+        await w.write(blob);
+        await w.close();
+        return h;
+      } catch (e) {
+        if (e && e.name === "AbortError") return null;
+        // нет доступа к диалогу — падаем на загрузку
+      }
+    }
+    const a = document.createElement("a");
+    a.href = URL.createObjectURL(blob);
+    a.download = name;
+    document.body.appendChild(a);
+    a.click();
+    setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 1000);
+    return "download";
+  };
+
+  // ---------- схема ----------
+  io.schemeJson = function () {
+    const s = V.clone(V.scheme);
+    const used = {};
+    for (const sh of s.sheets) for (const it of sh.items) if (it.type === "el" && V.lib[it.tpl]) used[it.tpl] = V.prepTpl(V.lib[it.tpl]);
+    for (const k in used) { delete used[k].builtin; delete used[k].modified; }
+    s.templates = used;
+    s.app = "vent-scheme-builder";
+    return JSON.stringify(s, null, 1);
+  };
+  io.save = async function (as) {
+    const name = safeName(V.scheme.title) + ".json";
+    const h = await io.saveFile(name, io.schemeJson(), "application/json", "json", as ? null : schemeHandle);
+    if (h && h !== "download") schemeHandle = h;
+    if (h) io.toast(h === "download" ? "Файл схемы сохранён в «Загрузки»" : "Схема сохранена");
+  };
+  io.resetHandle = () => { schemeHandle = null; };
+
+  io.loadSchemeText = function (text) {
+    const s = JSON.parse(text);
+    if (!s || !Array.isArray(s.sheets)) throw new Error("это не файл схемы");
+    let added = 0, differ = [];
+    for (const [id, t] of Object.entries(s.templates || {})) {
+      const cur = V.lib[id];
+      if (!cur) { V.putTemplate(t); added++; }
+      else if (cur.dsl !== t.dsl) differ.push(t.name || id);
+    }
+    delete s.templates; delete s.app;
+    V.setScheme(s);
+    const msg = ["Схема открыта"];
+    if (added) msg.push(`добавлено шаблонов: ${added}`);
+    if (differ.length) msg.push(`у вас другие версии шаблонов: ${differ.slice(0, 3).join(", ")}${differ.length > 3 ? "…" : ""}`);
+    io.toast(msg.join(" · "));
+  };
+  io.open = async function () {
+    if (window.showOpenFilePicker) {
+      let h = null;
+      try { [h] = await window.showOpenFilePicker({ types: [{ description: "Схема", accept: { "application/json": [".json"] } }] }); }
+      catch (e) { if (e && e.name === "AbortError") return; h = null; }
+      if (h) {
+        try { const f = await h.getFile(); io.loadSchemeText(await f.text()); schemeHandle = h; }
+        catch (e) { io.toast("Не удалось открыть: " + e.message); }
+        return;
+      }
+    }
+    const inp = document.getElementById("fileIn");
+    inp.onchange = async () => {
+      const f = inp.files[0];
+      inp.value = "";
+      if (!f) return;
+      try { io.loadSchemeText(await f.text()); schemeHandle = null; } catch (e) { io.toast("Не удалось открыть: " + e.message); }
+    };
+    inp.click();
+  };
+
+  // ---------- экспорт ----------
+  io.exportSvg = function () {
+    const sh = V.sheet();
+    io.saveFile(safeName(V.scheme.title + " — " + sh.name) + ".svg", V.sheetSvgDoc(sh), "image/svg+xml", "svg");
+  };
+
+  io.exportPng = function () {
+    const sh = V.sheet();
+    const [W, H] = V.sheetSize(sh);
+    const k = 300 / 25.4;
+    const img = new Image();
+    const url = URL.createObjectURL(new Blob([V.sheetSvgDoc(sh)], { type: "image/svg+xml" }));
+    img.onload = () => {
+      const c = document.createElement("canvas");
+      c.width = Math.round(W * k);
+      c.height = Math.round(H * k);
+      const g = c.getContext("2d");
+      g.fillStyle = "#fff";
+      g.fillRect(0, 0, c.width, c.height);
+      g.drawImage(img, 0, 0, c.width, c.height);
+      URL.revokeObjectURL(url);
+      c.toBlob((b) => io.saveFile(safeName(V.scheme.title + " — " + sh.name) + ".png", b, "image/png", "png"), "image/png");
+    };
+    img.onerror = () => io.toast("Не удалось построить PNG");
+    img.src = url;
+  };
+
+  // DXF R12: линии, заливки SOLID, тексты; кириллица — последовательностями \U+XXXX
+  io.dxfText = function (sheet) {
+    const [W, H] = V.sheetSize(sheet);
+    const L = [];
+    const put = (...a) => { for (let i = 0; i < a.length; i += 2) L.push(String(a[i]), typeof a[i + 1] === "number" ? (Math.round(a[i + 1] * 10000) / 10000).toString() : String(a[i + 1])); };
+    const Y = (y) => H - y;
+    const enc = (s) => Array.from(String(s)).map((ch) => (ch.charCodeAt(0) < 128 ? ch : "\\U+" + ch.charCodeAt(0).toString(16).toUpperCase().padStart(4, "0"))).join("");
+    put(0, "SECTION", 2, "HEADER", 9, "$ACADVER", 1, "AC1009", 9, "$EXTMIN", 10, 0, 20, 0, 9, "$EXTMAX", 10, W, 20, H, 0, "ENDSEC");
+    put(0, "SECTION", 2, "TABLES");
+    put(0, "TABLE", 2, "LTYPE", 70, 2);
+    put(0, "LTYPE", 2, "CONTINUOUS", 70, 0, 3, "Solid line", 72, 65, 73, 0, 40, 0);
+    put(0, "LTYPE", 2, "DOT", 70, 0, 3, "Dot", 72, 65, 73, 2, 40, 2.8, 49, 0.6, 49, -2.2);
+    put(0, "ENDTAB");
+    put(0, "TABLE", 2, "LAYER", 70, 4);
+    for (const [n, c] of [["0", 7], ["TRASSA", 5], ["OFORMLENIE", 7], ["RAMKA", 7]]) put(0, "LAYER", 2, n, 70, 0, 62, c, 6, "CONTINUOUS");
+    put(0, "ENDTAB");
+    put(0, "TABLE", 2, "STYLE", 70, 1);
+    put(0, "STYLE", 2, "STANDARD", 70, 0, 40, 0, 41, 0.8, 50, 15, 71, 0, 42, 5, 3, "txt", 4, "");
+    put(0, "ENDTAB", 0, "ENDSEC");
+    put(0, "SECTION", 2, "ENTITIES");
+    const line = (a, b, layer, dash) => {
+      put(0, "LINE", 8, layer);
+      if (dash) put(6, "DOT");
+      put(10, a[0], 20, Y(a[1]), 30, 0, 11, b[0], 21, Y(b[1]), 31, 0);
+    };
+    const layerOf = (s) => (s.s === "duct" ? "TRASSA" : "OFORMLENIE");
+    const emit = (s) => {
+      if (s.t === "line") for (let i = 1; i < s.pts.length; i++) line(s.pts[i - 1], s.pts[i], layerOf(s), s.dash);
+      if (s.t === "poly") {
+        if (s.fill === "black") {
+          for (let i = 1; i < s.pts.length - 1; i++) {
+            const a = s.pts[0], b = s.pts[i], c = s.pts[i + 1];
+            put(0, "SOLID", 8, layerOf(s), 62, 7, 10, a[0], 20, Y(a[1]), 30, 0, 11, b[0], 21, Y(b[1]), 31, 0, 12, c[0], 22, Y(c[1]), 32, 0, 13, c[0], 23, Y(c[1]), 33, 0);
+          }
+        }
+        const p = s.pts.concat([s.pts[0]]);
+        for (let i = 1; i < p.length; i++) line(p[i - 1], p[i], layerOf(s));
+      }
+      if (s.t === "circle") put(0, "CIRCLE", 8, layerOf(s), 10, s.at[0], 20, Y(s.at[1]), 30, 0, 40, s.r);
+      if (s.t === "text") {
+        const al = s.anchor === "middle" ? 1 : s.anchor === "end" ? 2 : 0;
+        put(0, "TEXT", 8, "OFORMLENIE", 10, s.at[0], 20, Y(s.at[1]), 30, 0, 40, s.size, 1, enc(s.text), 41, 0.8, 51, 15, 7, "STANDARD");
+        if (al) put(72, al, 11, s.at[0], 21, Y(s.at[1]), 31, 0);
+      }
+    };
+    if (sheet.frame) {
+      const f = V.FRAME;
+      const r = [[f.left, f.top], [W - f.right, f.top], [W - f.right, H - f.bottom], [f.left, H - f.bottom], [f.left, f.top]];
+      for (let i = 1; i < r.length; i++) line(r[i - 1], r[i], "RAMKA");
+    }
+    for (const it of sheet.items) { let sh = []; try { sh = V.itemShapes(it); } catch (e) { sh = []; } sh.forEach(emit); }
+    put(0, "ENDSEC", 0, "EOF");
+    return L.join("\r\n") + "\r\n";
+  };
+  io.exportDxf = function () {
+    const sh = V.sheet();
+    io.saveFile(safeName(V.scheme.title + " — " + sh.name) + ".dxf", io.dxfText(sh), "application/dxf", "dxf");
+  };
+
+  // Печать всех листов: в окне печати выбрать «Сохранить как PDF»
+  io.print = function () {
+    const area = document.getElementById("printArea");
+    area.innerHTML = V.scheme.sheets.map((sh) => {
+      const [W, H] = V.sheetSize(sh);
+      return `<div class="pp pp-${sh.orient === "L" ? "L" : "P"}"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${W} ${H}" width="${W}mm" height="${H}mm">${V.renderSheet(sh, {})}</svg></div>`;
+    }).join("");
+    setTimeout(() => window.print(), 50);
+  };
+
+  // ---------- спецификация ----------
+  io.specRows = function () {
+    const st = V.scheme.settings || {};
+    const sp = V.spec();
+    const num = (x) => (x === null || x === undefined ? "" : String(x).replace(".", ","));
+    const head = ["Номер детали", "Наименование", "Размеры", "Длина, мм", "Сталь (тип)", "Сталь, мм", "Тип фланца", "Кол-во, шт", "Площадь ед., м²", "Общая площадь, м²", "Примечания"];
+    const rows = sp.rows.map((r) => [r.num, r.name, r.size, r.len, st.steel || "", st.mm || "", st.flange || "", r.qty, num(r.unit), num(r.total), r.note || ""]);
+    rows.push(["", "", "", "", "", "", "", "", "Итого", num(sp.total), ""]);
+    return { head, rows };
+  };
+  io.specCsv = function () {
+    const { head, rows } = io.specRows();
+    const q = (v) => { const s = String(v); return /[;"\n]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s; };
+    const title = [V.scheme.title];
+    const text = "﻿" + [title, head].concat(rows).map((r) => r.map(q).join(";")).join("\r\n");
+    io.saveFile(safeName(V.scheme.title) + " — спецификация.csv", text, "text/csv", "csv");
+  };
+  io.specCopy = async function () {
+    const { head, rows } = io.specRows();
+    const text = [head].concat(rows).map((r) => r.join("\t")).join("\n");
+    try { await navigator.clipboard.writeText(text); io.toast("Таблица скопирована — вставьте в Excel"); }
+    catch (e) {
+      const ta = document.createElement("textarea");
+      ta.value = text; document.body.appendChild(ta); ta.select();
+      try { document.execCommand("copy"); io.toast("Таблица скопирована — вставьте в Excel"); } catch (e2) { io.toast("Не удалось скопировать"); }
+      ta.remove();
+    }
+  };
+
+  // ---------- библиотека ----------
+  io.exportLibrary = function () {
+    const all = Object.values(V.lib).map((t) => { const c = V.prepTpl(t); delete c.builtin; delete c.modified; return c; });
+    io.saveFile("Библиотека шаблонов.json", JSON.stringify({ app: "vent-scheme-builder", templates: all }, null, 1), "application/json", "json");
+  };
+  io.importLibrary = function (done) {
+    const inp = document.getElementById("fileIn");
+    inp.onchange = async () => {
+      const f = inp.files[0];
+      inp.value = "";
+      if (!f) return;
+      try {
+        const data = JSON.parse(await f.text());
+        const list = Array.isArray(data) ? data : data.templates;
+        if (!Array.isArray(list)) throw new Error("в файле нет списка шаблонов");
+        let n = 0;
+        for (const t of list) {
+          if (!t || !t.id || typeof t.dsl !== "string") continue;
+          const cur = V.lib[t.id];
+          if (cur && cur.dsl === t.dsl && JSON.stringify(cur.params) === JSON.stringify(t.params)) continue;
+          V.putTemplate(t);
+          n++;
+        }
+        io.toast(n ? `Загружено шаблонов: ${n}` : "Новых шаблонов в файле нет");
+        if (done) done();
+      } catch (e) { io.toast("Не удалось загрузить: " + e.message); }
+    };
+    inp.click();
+  };
+})(VSB);
+
+</script>
+<script>
+// ---- js/tpleditor.js ----
+// Редактор шаблонов: правка, создание, копия, удаление, импорт/экспорт, «шаблон из выделенного»
+(function (V) {
+  const $ = (s, r) => (r || document).querySelector(s);
+  const esc = V.esc;
+  const dlg = $("#tplDlg");
+  const st = { cur: null, isNew: false, dirty: false };
+  const f3 = (n) => Math.round(n * 1000) / 1000;
+
+  const SYNTAX = `<details class="syntax"><summary>Язык описания геометрии</summary>
+<p>Каждая строка — одна фигура. Точки пишутся как сумма направлений с длинами, через «;».</p>
+<p><b>Направления:</b> <code>u</code> — вдоль элемента, <code>v</code> — ось засечки, <code>w</code> — второе направление (отвод, ответвление), <code>vw</code> — засечка второго направления, <code>x</code> — горизонталь, <code>y</code> — ось 30°, <code>z</code> — вверх. <b>Длины:</b> <code>L</code>, <code>L2</code> — длины на листе, <code>T</code> — длина засечки, числа в мм, а также числовые параметры по ключу.</p>
+<p><code>line 0 ; L*u duct</code> — линия трассы (синяя); <code>ink</code> — тонкая чёрная, <code>dash</code> — пунктир.<br>
+<code>poly 0 ; 4*x ; 4*x+4*y ; 4*y fill=black</code> — многоугольник (ромб клапана).<br>
+<code>tick L*u</code> — засечка стыка, <code>axis=x</code> — по другой оси.<br>
+<code>text 2*z "{mark}" size=3.5 anchor=middle</code> — надпись, в фигурных скобках — параметр.<br>
+<code>circle L/2*u r=1</code> — окружность.<br>
+<code>port b L*u u</code> — точка стыковки: имя, точка, направление выхода. Порт <code>b</code> продолжает цепочку.</p>
+<p><code>#</code> — комментарий до конца строки.</p></details>`;
+
+  function list() {
+    const cats = {};
+    for (const t of Object.values(V.lib)) (cats[t.cat || "Прочее"] = cats[t.cat || "Прочее"] || []).push(t);
+    $("#tlItems").innerHTML = Object.keys(cats).sort().map((c) => `<div class="cat">${esc(c)}</div>` + cats[c].map((t) => `<button class="tl-item${st.cur && st.cur.id === t.id && !st.isNew ? " on" : ""}" data-id="${esc(t.id)}"><span>${esc(t.name)}</span>${!t.builtin ? `<small>${t.modified ? "изменён" : "свой"}</small>` : ""}</button>`).join("")).join("");
+  }
+
+  function form() {
+    const t = st.cur;
+    if (!t) { $("#tlForm").innerHTML = `<p class="empty">Выберите шаблон слева или создайте новый.</p>`; return; }
+    const lib = V.lib[t.id];
+    const cats = [...new Set(Object.values(V.lib).map((x) => x.cat).filter(Boolean))];
+    const field = (label, html, cls) => `<div class="field ${cls || ""}"><label>${label}</label>${html}</div>`;
+    const sp = t.spec || { on: false };
+    $("#tlForm").innerHTML = `
+      <div>
+        ${field("Название", `<input type="text" data-f="name" value="${esc(t.name || "")}">`)}
+        ${field("Категория", `<input type="text" data-f="cat" list="tlCats" value="${esc(t.cat || "")}"><datalist id="tlCats">${cats.map((c) => `<option value="${esc(c)}">`).join("")}</datalist>`)}
+        ${field("Код", `<input type="text" data-f="id" value="${esc(t.id)}"${st.isNew ? "" : " readonly"} title="Латиница, цифры, дефис">`)}
+        ${field("Направлений", `<select data-f="dirs"><option value="1"${t.dirs !== 2 ? " selected" : ""}>одно</option><option value="2"${t.dirs === 2 ? " selected" : ""}>два (отвод, ответвление)</option></select>`)}
+        ${field("L на листе, мм", `<input type="number" step="0.5" data-f="L" value="${esc(t.L ?? 10)}">`)}
+        ${t.dirs === 2 ? field("L2 на листе, мм", `<input type="number" step="0.5" data-f="L2" value="${esc(t.L2 ?? 5)}">`) + field("Начало ветки", `<input type="text" data-f="pivot" value="${esc(t.pivot || "L*u")}" title="Точка, от которой отсчитывается второе направление">`) : ""}
+        ${field("Направление, °", `<input type="number" step="15" data-f="dir" value="${esc(t.dir ?? "")}" placeholder="как у трассы">`)}
+        <label class="chk"><input type="checkbox" data-f="chain"${t.chain ? " checked" : ""}> рисовать цепочкой (как звенья трассы)</label>
+      </div>
+      <div>
+        <label class="chk" style="margin:8px 0 10px"><input type="checkbox" data-f="spec.on"${sp.on ? " checked" : ""}> включать в спецификацию</label>
+        ${field("Наименование", `<input type="text" data-f="spec.name" value="${esc(sp.name || "")}" placeholder="например, Отвод {angle}°">`)}
+        ${field("Размеры", `<input type="text" data-f="spec.sizeFmt" value="${esc(sp.sizeFmt || "")}" placeholder="{size}">`)}
+        ${field("Площадь", `<select data-f="spec.area">${Object.entries(V.AREA_NAMES).map(([k, n]) => `<option value="${k}"${(sp.area || "none") === k ? " selected" : ""}>${n}</option>`).join("")}</select>`)}
+        ${field("Станд. длина", `<input type="number" data-f="spec.std" value="${esc(sp.std ?? "")}" placeholder="для «св.фл.»">`)}
+        <p class="note">Площадь берёт параметры: прямой — size, len; отвод — size, angle; переход — size, size2; тройник — size, size2, len, len2. Размер «600x300» или «Ø200».</p>
+      </div>
+      <div class="full">
+        <h4>Параметры</h4>
+        <table class="ptab"><tbody id="tlParams">${(t.params || []).map((p, i) => `<tr><td><input type="text" data-p="${i}" data-pk="k" value="${esc(p.k)}" placeholder="ключ"></td><td><input type="text" data-p="${i}" data-pk="label" value="${esc(p.label)}" placeholder="подпись"></td><td><input type="text" data-p="${i}" data-pk="def" value="${esc(p.def ?? "")}" placeholder="по умолчанию"></td><td><button class="ghost" data-pdel="${i}" title="Удалить">×</button></td></tr>`).join("")}</tbody></table>
+        <button data-tact="padd">+ параметр</button>
+      </div>
+      <div class="full">
+        <h4>Геометрия</h4>
+        <textarea data-f="dsl" spellcheck="false">${esc(t.dsl || "")}</textarea>
+        <div class="errs" id="tlErrs"></div>
+        <div class="tl-prev" id="tlPrev"></div>
+        ${SYNTAX}
+      </div>
+      <div class="full row">
+        <button class="accent" data-tact="save">Сохранить шаблон</button>
+        <button data-tact="copy">Сделать копию</button>
+        ${lib && !lib.builtin ? `<button class="danger" data-tact="del">${lib.modified ? "Вернуть стандартный" : "Удалить шаблон"}</button>` : ""}
+        <span class="note" id="tlState"></span>
+      </div>`;
+    preview();
+  }
+
+  function readForm() {
+    const t = st.cur;
+    for (const el of $("#tlForm").querySelectorAll("[data-f]")) {
+      const k = el.dataset.f;
+      let v = el.type === "checkbox" ? el.checked : el.value;
+      if (k === "dirs") v = +v;
+      if ((k === "L" || k === "L2") && v !== "") v = +v;
+      if (k === "dir") v = v === "" ? undefined : +v;
+      if (k.startsWith("spec.")) {
+        t.spec = t.spec || {};
+        const sk = k.slice(5);
+        if (sk === "std") v = v === "" ? undefined : +v;
+        t.spec[sk] = v;
+      } else t[k] = v;
+    }
+    for (const el of $("#tlForm").querySelectorAll("[data-p]")) t.params[+el.dataset.p][el.dataset.pk] = el.value;
+    if (t.dirs !== 2) { delete t.L2; delete t.pivot; }
+    if (t.dir === undefined) delete t.dir;
+  }
+
+  function preview() {
+    const t = V.prepTpl(st.cur);
+    const parsed = V.parseDSL(t.dsl);
+    $("#tlErrs").textContent = parsed.errors.join("\n");
+    const dirs = t.dirs === 2 ? [[0, 90], [30, 90], [210, 0]] : [[t.dir !== undefined ? t.dir : 0], [30], [90]];
+    let x = 0;
+    const parts = [];
+    let y0 = Infinity, y1 = -Infinity;
+    for (const d of dirs) {
+      const el = V.makeElFrom(t, 0, 0, d[0]);
+      if (t.dirs === 2) el.dir2 = d[1];
+      let g;
+      try { g = V.geometry(el, t, { pos: "1" }); } catch (e) { g = { shapes: [], ports: [] }; }
+      const b = V.shapesBox(g.shapes.concat(g.ports.map((p) => ({ t: "circle", at: p.p, r: 1 })))) || [-2, -2, 2, 2];
+      const dx = x - b[0];
+      parts.push(`<g transform="translate(${f3(dx)} 0)">${g.shapes.map((s) => V.shapeSvg(s)).join("")}${g.ports.map((p) => `<circle cx="${f3(p.p[0])}" cy="${f3(p.p[1])}" r="0.8" fill="#fff" stroke="#1e9e63" stroke-width="0.3"/><text x="${f3(p.p[0] + 1)}" y="${f3(p.p[1] - 1)}" font-size="2.4" fill="#1e9e63">${esc(p.id)}</text>`).join("")}<path d="M-1 0 H1 M0 -1 V1" stroke="#c0392b" stroke-width="0.25"/></g>`);
+      x = dx + b[2] + 10;
+      y0 = Math.min(y0, b[1]); y1 = Math.max(y1, b[3]);
+    }
+    const pad = 4;
+    $("#tlPrev").innerHTML = `<svg viewBox="${-pad} ${f3(y0 - pad)} ${f3(x - 10 + 2 * pad)} ${f3(y1 - y0 + 2 * pad)}" preserveAspectRatio="xMidYMid meet">${parts.join("")}</svg>`;
+  }
+
+  function select(id) {
+    st.cur = V.prepTpl(V.lib[id]);
+    delete st.cur.builtin; delete st.cur.modified;
+    st.cur.params = st.cur.params || [];
+    st.isNew = false;
+    list(); form();
+  }
+  function newTpl(base) {
+    const t = base ? V.prepTpl(base) : { name: "Новый элемент", cat: "Мои", dirs: 1, L: 10, chain: false, params: [{ k: "size", label: "Сечение", def: "600x300" }], spec: { on: false, name: "", area: "none" }, dsl: "line 0 ; L*u duct\ntick 0\ntick L*u\nport a 0 -u\nport b L*u u" };
+    delete t.builtin; delete t.modified;
+    t.params = t.params || [];
+    let id = (base ? base.id + "-copy" : "my-" + V.uid().slice(0, 5));
+    while (V.lib[id]) id += "1";
+    t.id = id;
+    if (base) t.name = base.name + " (копия)";
+    st.cur = t; st.isNew = true;
+    list(); form();
+  }
+
+  function save() {
+    readForm();
+    const t = st.cur;
+    if (!/^[A-Za-z0-9_-]+$/.test(t.id)) { V.io.toast("Код шаблона: латиница, цифры, дефис"); return; }
+    if (st.isNew && V.lib[t.id]) { V.io.toast("Шаблон с таким кодом уже есть"); return; }
+    const parsed = V.parseDSL(t.dsl);
+    if (parsed.errors.length) { V.io.toast("Исправьте ошибки в геометрии"); return; }
+    if (!t.name) t.name = t.id;
+    V.putTemplate(t);
+    st.isNew = false;
+    afterLib();
+    select(t.id);
+    $("#tlState").textContent = "Сохранено";
+  }
+  function afterLib() {
+    V._spec = null;
+    if (V.editorApi) { V.editorApi.renderPalette(); V.editorApi.refreshAll(); }
+  }
+
+  $("#tlItems").addEventListener("click", (e) => { const b = e.target.closest("[data-id]"); if (b) select(b.dataset.id); });
+  $("#tlNew").onclick = () => newTpl(null);
+  $("#tlClose").onclick = () => dlg.close();
+  $("#tlExport").onclick = () => V.io.exportLibrary();
+  $("#tlImport").onclick = () => V.io.importLibrary(() => { afterLib(); list(); if (st.cur && V.lib[st.cur.id]) select(st.cur.id); });
+  $("#tlForm").addEventListener("input", (e) => {
+    if (!st.cur) return;
+    readForm();
+    if (e.target.dataset.f === "dirs") { form(); return; }
+    preview();
+    $("#tlState").textContent = "Есть несохранённые изменения";
+  });
+  $("#tlForm").addEventListener("change", (e) => { if (e.target.dataset.f === "dirs") { readForm(); form(); } });
+  $("#tlForm").addEventListener("click", (e) => {
+    const b = e.target.closest("button");
+    if (!b || !st.cur) return;
+    if (b.dataset.pdel !== undefined) { readForm(); st.cur.params.splice(+b.dataset.pdel, 1); form(); return; }
+    const a = b.dataset.tact;
+    if (a === "padd") { readForm(); st.cur.params.push({ k: "p" + (st.cur.params.length + 1), label: "Параметр", def: "" }); form(); }
+    if (a === "save") save();
+    if (a === "copy") { readForm(); newTpl(st.cur); }
+    if (a === "del") {
+      const lib = V.lib[st.cur.id];
+      const used = V.scheme.sheets.some((sh) => sh.items.some((i) => i.tpl === st.cur.id));
+      if (!window.confirm(lib.modified ? "Вернуть стандартный вариант шаблона?" : `Удалить шаблон «${lib.name}»?${used ? " Он есть на схеме — там останется заглушка «?»." : ""}`)) return;
+      const id = st.cur.id;
+      V.removeTemplate(id);
+      afterLib();
+      if (V.lib[id]) select(id); else { st.cur = null; list(); form(); }
+    }
+  });
+
+  V.tplEditor = {
+    open(id) {
+      dlg.showModal();
+      if (id && V.lib[id]) select(id);
+      else if (!st.cur) { const first = Object.values(V.lib)[0]; if (first) select(first.id); }
+      else { list(); form(); }
+    },
+    // Составной шаблон из выделенных деталей: геометрия в осях x/z относительно первой детали
+    fromSelection(items) {
+      const els = items.filter((i) => i.type === "el");
+      if (!els.length) { V.io.toast("Выделите детали (выноски в шаблон не попадают)"); return; }
+      const o = [els[0].x, els[0].y];
+      const P = (p) => {
+        const dx = f3(p[0] - o[0]), dz = f3(o[1] - p[1]);
+        return `${dx}*x${dz < 0 ? "-" : "+"}${Math.abs(dz)}*z`;
+      };
+      const lines = [];
+      for (const el of els) {
+        for (const s of V.geomOf(el).shapes) {
+          const style = (s.s || "duct") + (s.dash ? " dash" : "");
+          if (s.t === "line") lines.push(`line ${s.pts.map(P).join(" ; ")} ${style}`);
+          if (s.t === "poly") lines.push(`poly ${s.pts.map(P).join(" ; ")} ${s.s || "duct"}${s.fill && s.fill !== "none" ? " fill=" + s.fill : ""}`);
+          if (s.t === "circle") lines.push(`circle ${P(s.at)} r=${s.r}${s.fill && s.fill !== "none" ? " fill=" + s.fill : ""}`);
+          if (s.t === "text") lines.push(`text ${P(s.at)} "${String(s.text).replace(/"/g, "'")}" size=${s.size} anchor=${s.anchor}`);
+        }
+      }
+      // свободные порты выделения становятся портами шаблона
+      const ids = new Set(els.map((e) => e.id));
+      const all = [];
+      for (const el of els) for (const p of V.geomOf(el).ports) all.push({ el, p });
+      let n = 0;
+      for (const a of all) {
+        if (all.some((b) => b.el !== a.el && V.dist(a.p.p, b.p.p) < 0.4)) continue;
+        const v = V.vec(a.p.dir);
+        lines.push(`port ${n === 0 ? "a" : n === 1 ? "b" : "p" + n} ${P(a.p.p)} ${f3(v[0])}*x${-v[1] < 0 ? "-" : "+"}${Math.abs(f3(-v[1]))}*z`);
+        n++;
+      }
+      void ids;
+      dlg.showModal();
+      newTpl(null);
+      Object.assign(st.cur, { name: "Узел из выделенного", cat: "Мои", L: 0, chain: false, params: [], spec: { on: false, area: "none" }, dsl: "# узел собран из деталей схемы; не поворачивается вместе с трассой\n" + lines.join("\n") });
+      form();
+    },
+  };
+})(VSB);
+
+</script>
+<script>
+// ---- js/editor.js ----
+// Интерфейс конструктора: инструменты, лист, панели, клавиши
+(function (V) {
+  const $ = (s, r) => (r || document).querySelector(s);
+  const $$ = (s, r) => Array.from((r || document).querySelectorAll(s));
+  const esc = V.esc;
+  const svg = $("#cv"), lStatic = $("#lStatic"), lOver = $("#lOver"), wrap = $("#wrap");
+
+  const ui = {
+    tool: "select", tpl: null, phase: 0, start: null, dir: 30, dir2: null, pending: null, snapPort: null,
+    sel: new Set(), hover: null, drag: null, leader: null, grid: true, vb: { x: -10, y: -10, w: 230, h: 320 }, mouse: [0, 0],
+    clip: null, shift: false, space: false, hl: new Set(), lastSheet: null,
+    preview: null, curDir: null,
+  };
+  V.ui = ui;
+
+  // ---------- вид ----------
+  function sizeVb() {
+    const r = wrap.getBoundingClientRect();
+    return [Math.max(r.width, 10), Math.max(r.height, 10)];
+  }
+  function applyVb() {
+    const [cw, ch] = sizeVb();
+    ui.vb.h = ui.vb.w * ch / cw;
+    svg.setAttribute("viewBox", `${ui.vb.x} ${ui.vb.y} ${ui.vb.w} ${ui.vb.h}`);
+    const mmPerPx = ui.vb.w / cw;
+    $("#zoomVal").textContent = Math.round((25.4 / 96) / mmPerPx * 100) + "%";
+  }
+  function fit() {
+    const [W, H] = V.sheetSize(V.sheet());
+    const [cw, ch] = sizeVb();
+    const pad = 12;
+    const k = Math.max((W + 2 * pad) / cw, (H + 2 * pad) / ch);
+    ui.vb = { x: W / 2 - (cw * k) / 2, y: H / 2 - (ch * k) / 2, w: cw * k, h: ch * k };
+    applyVb();
+    drawOver();
+  }
+  function zoomAt(p, f) {
+    const nw = Math.min(Math.max(ui.vb.w * f, 20), 2000);
+    const k = nw / ui.vb.w;
+    ui.vb.x = p[0] - (p[0] - ui.vb.x) * k;
+    ui.vb.y = p[1] - (p[1] - ui.vb.y) * k;
+    ui.vb.w = nw;
+    applyVb();
+    drawOver();
+  }
+  function toMM(e) {
+    const pt = svg.createSVGPoint();
+    pt.x = e.clientX; pt.y = e.clientY;
+    const m = svg.getScreenCTM();
+    const r = pt.matrixTransform(m.inverse());
+    return [r.x, r.y];
+  }
+  const pxMM = () => ui.vb.w / sizeVb()[0]; // мм в одном пикселе экрана
+
+  // ---------- рисование ----------
+  function redraw() {
+    const sh = V.sheet();
+    lStatic.innerHTML = V.renderSheet(sh, { ui: true, sel: ui.sel, grid: ui.grid, highlight: ui.hl });
+    drawOver();
+  }
+  const f3 = (n) => Math.round(n * 1000) / 1000;
+  function handleSvg(p, name) {
+    const s = 7 * pxMM();
+    return `<rect data-handle="${name}" x="${f3(p[0] - s / 2)}" y="${f3(p[1] - s / 2)}" width="${f3(s)}" height="${f3(s)}" fill="#fff" stroke="#ff8a00" stroke-width="${f3(1.5 * pxMM())}" style="cursor:move"/>`;
+  }
+  function handlesOf(it) {
+    if (it.type === "leader") return [{ name: "leader", p: [it.sx, it.sy] }];
+    const t = V.tpl(it.tpl);
+    const out = [];
+    const u = V.vec(it.dir);
+    if (t.L > 0 || it.L > 0) out.push({ name: "end", p: [it.x + u[0] * it.L, it.y + u[1] * it.L] });
+    if (t.dirs === 2) {
+      const pv = pivotOf(it, t), w = V.vec(it.dir2);
+      out.push({ name: "end2", p: [pv[0] + w[0] * it.L2, pv[1] + w[1] * it.L2] });
+    }
+    return out;
+  }
+  function pivotOf(el, t) {
+    try { const p = V.point(t.pivot || "L*u", V.envFor(el, t)); return [el.x + p[0], el.y + p[1]]; } catch (e) { return [el.x, el.y]; }
+  }
+  function drawOver() {
+    const parts = [];
+    const sh = V.sheet();
+    const pm = pxMM();
+    if (ui.hover && !ui.sel.has(ui.hover) && !ui.drag) {
+      const it = sh.items.find((i) => i.id === ui.hover);
+      if (it) { let s = []; try { s = V.itemShapes(it); } catch (e) { s = []; } parts.push(`<g pointer-events="none" opacity="0.7">${s.map((x) => V.shapeSvg(x, { stroke: "#ffc46b", width: Math.max(1.1, 3 * pm) })).join("")}</g>`); }
+    }
+    if (ui.tool === "place" || ui.tool === "leader") {
+      const free = V.ports(sh).filter((p) => !p.busy);
+      parts.push(`<g pointer-events="none">${free.map((p) => `<circle cx="${f3(p.p[0])}" cy="${f3(p.p[1])}" r="${f3(Math.max(0.8, 4 * pm))}" fill="#fff" stroke="#1e9e63" stroke-width="${f3(1.2 * pm)}"/>`).join("")}</g>`);
+    }
+    if (ui.tool === "place" && ui.preview) {
+      let s = [];
+      try { s = V.itemShapes(ui.preview); } catch (e) { s = []; }
+      parts.push(`<g pointer-events="none" opacity="0.6">${s.map((x) => V.shapeSvg(x)).join("")}</g>`);
+      if (ui.snapPort) parts.push(`<circle pointer-events="none" cx="${f3(ui.snapPort.p[0])}" cy="${f3(ui.snapPort.p[1])}" r="${f3(Math.max(1.4, 7 * pm))}" fill="none" stroke="#1e9e63" stroke-width="${f3(2 * pm)}"/>`);
+    }
+    if (ui.tool === "leader" && ui.leader) {
+      const ld = { id: "_", type: "leader", targets: ui.leader.targets, sx: ui.mouse[0], sy: ui.mouse[1], size: 5, text: ui.leader.targets.length ? "" : "?" };
+      let s = [];
+      try { s = V.leaderShapes(ld); } catch (e) { s = []; }
+      parts.push(`<g pointer-events="none" opacity="0.6">${s.map((x) => V.shapeSvg(x)).join("")}</g>`);
+    }
+    if (ui.tool === "select" && ui.sel.size === 1 && !(ui.drag && ui.drag.kind === "box")) {
+      const it = V.findItem([...ui.sel][0]);
+      if (it && sh.items.includes(it)) parts.push(handlesOf(it).map((h) => handleSvg(h.p, h.name)).join(""));
+    }
+    if (ui.drag && ui.drag.kind === "box" && ui.drag.cur) {
+      const a = ui.drag.start, b = ui.drag.cur;
+      parts.push(`<rect pointer-events="none" x="${f3(Math.min(a[0], b[0]))}" y="${f3(Math.min(a[1], b[1]))}" width="${f3(Math.abs(b[0] - a[0]))}" height="${f3(Math.abs(b[1] - a[1]))}" fill="rgba(10,132,255,.08)" stroke="#0a84ff" stroke-width="${f3(pm)}" stroke-dasharray="${f3(4 * pm)} ${f3(3 * pm)}"/>`);
+    }
+    lOver.innerHTML = parts.join("");
+  }
+
+  // ---------- подсказки ----------
+  function hint() {
+    let h = "";
+    if (ui.tool === "select") h = ui.sel.size ? "Тащите деталь или оранжевый квадрат. Delete — удалить, Ctrl+D — дублировать, стрелки — сдвиг" : "Щёлкните деталь, чтобы изменить её; рамкой — выделить несколько. Колесо — масштаб, пробел или средняя кнопка — сдвиг листа";
+    if (ui.tool === "place") {
+      const t = V.tpl(ui.tpl);
+      if (ui.phase === 0) h = `«${t.name}»: ${t.chain ? "щёлкните начало" : "щёлкните место"}. Направление: 1–6 или R (сейчас ${Math.round(ui.dir)}°). Зелёный кружок — стыковка. Esc — выход`;
+      if (ui.phase === 1) h = "Ведите мышь: направление и длина звена. Щелчок — поставить и продолжить, Shift — без привязки угла, Esc — закончить цепочку";
+      if (ui.phase === 2) h = `Задайте ${t.id === "elbow" ? "направление после поворота" : "направление ответвления"} мышью или клавишами 1–6 и щёлкните`;
+    }
+    if (ui.tool === "leader") h = ui.leader && ui.leader.targets.length ? `Целей: ${ui.leader.targets.length}. Shift+щелчок по детали — добавить ещё, щелчок по пустому месту — поставить полку` : "Щёлкните деталь (или место), к которой ведёт выноска";
+    $("#hint").textContent = h;
+  }
+
+  // ---------- палитра ----------
+  function renderPalette() {
+    const q = $("#palSearch").value.trim().toLowerCase();
+    const cats = {};
+    for (const t of Object.values(V.lib)) {
+      if (q && !(t.name + " " + t.cat).toLowerCase().includes(q)) continue;
+      (cats[t.cat || "Прочее"] = cats[t.cat || "Прочее"] || []).push(t);
+    }
+    const order = ["Трасса", "Фасонные", "Арматура", "Оформление"];
+    const names = Object.keys(cats).sort((a, b) => (order.indexOf(a) + 1 || 99) - (order.indexOf(b) + 1 || 99) || a.localeCompare(b));
+    $("#palList").innerHTML = names.map((c) => `<div class="pal-cat"><span>${esc(c)}</span></div><div class="pal-grid">${cats[c].map((t) => `<button class="pal-item${ui.tool === "place" && ui.tpl === t.id ? " on" : ""}" data-tpl="${esc(t.id)}" title="${esc(t.name)}">${V.templateIcon(t, 54, 30)}<span>${esc(t.name)}${t.builtin ? "" : ' <span class="own">●</span>'}</span></button>`).join("")}</div>`).join("") || `<p class="empty">Ничего не найдено</p>`;
+  }
+
+  // ---------- листы ----------
+  function renderTabs() {
+    $("#tabs").innerHTML = V.scheme.sheets.map((sh, i) => `<button class="tab${i === (V.scheme.cur || 0) ? " on" : ""}" data-sheet="${i}" title="Двойной щелчок — переименовать">${esc(sh.name)}</button>`).join("");
+    const o = V.sheet().orient === "L" ? "L" : "P";
+    $$('input[name="orient"]').forEach((r) => (r.checked = r.value === o));
+  }
+  function setSheet(i) {
+    V.scheme.cur = i;
+    ui.sel.clear();
+    ui.hover = null;
+    cancelPlace();
+    renderTabs();
+    fit();
+    redraw();
+    renderProps();
+  }
+
+  // ---------- свойства ----------
+  const field = (label, html) => `<div class="field"><label>${label}</label>${html}</div>`;
+  const inp = (attrs) => `<input ${attrs}>`;
+  function renderProps() {
+    const box = $("#props");
+    const items = [...ui.sel].map(V.findItem).filter(Boolean);
+    const sp = V.spec();
+    if (!items.length) {
+      const s = V.scheme, sh = V.sheet(), st = s.settings;
+      box.innerHTML = `<h3>Схема</h3>
+        ${field("Название", inp(`type="text" data-set="title" value="${esc(s.title)}"`))}
+        <h4>Для спецификации</h4>
+        ${field("Сталь (тип)", inp(`type="text" data-set="steel" value="${esc(st.steel)}"`))}
+        ${field("Сталь, мм", inp(`type="text" data-set="mm" value="${esc(st.mm)}"`))}
+        ${field("Тип фланца", inp(`type="text" data-set="flange" value="${esc(st.flange)}"`))}
+        ${field("Станд. звено, мм", inp(`type="number" data-set="std" value="${esc(st.std)}"`))}
+        <h4>Лист</h4>
+        ${field("Название", inp(`type="text" data-sheetset="name" value="${esc(sh.name)}"`))}
+        ${field("Формат", `<select data-sheetset="orient"><option value="P"${sh.orient !== "L" ? " selected" : ""}>A4 книжная</option><option value="L"${sh.orient === "L" ? " selected" : ""}>A4 альбомная</option></select>`)}
+        ${field("Рамка", `<select data-sheetset="frame"><option value="1"${sh.frame ? " selected" : ""}>есть</option><option value="0"${!sh.frame ? " selected" : ""}>нет</option></select>`)}
+        <h4>Выноски</h4>
+        <div class="row" style="margin-top:0"><button data-act="autoLd" title="Номера позиций ко всем деталям без выносок; одинаковые звенья подряд — одной выноской">Выноски ко всем деталям</button><button data-act="clearLd">Убрать номерные</button></div>
+        <h4>Действия с листом</h4>
+        <div class="row" style="margin-top:0"><button data-act="dupSheet">Копия листа</button>${s.sheets.length > 1 ? '<button class="danger" data-act="delSheet">Удалить лист</button>' : ""}</div>
+        <p class="note">Деталей на листе: ${sh.items.filter((i) => i.type === "el").length}, выносок: ${sh.items.filter((i) => i.type === "leader").length}. Позиций в спецификации: ${sp.rows.length}.</p>
+        <p class="note">Клавиши: <span class="kbd">V</span> выбор, <span class="kbd">L</span> выноска, <span class="kbd">1–6</span> направление, <span class="kbd">R</span> поворот 15°, <span class="kbd">F</span> весь лист, <span class="kbd">Ctrl+Z</span> отмена.</p>`;
+      return;
+    }
+    if (items.length > 1) {
+      const same = items.every((i) => i.type === "el" && i.tpl === items[0].tpl);
+      let html = `<h3>Выделено: ${items.length}</h3>`;
+      if (same) {
+        const t = V.tpl(items[0].tpl);
+        html += `<p class="note">Все — «${esc(t.name)}». Изменение поля применится ко всем.</p>`;
+        html += (t.params || []).map((p) => field(esc(p.label), inp(`type="text" data-mparam="${esc(p.k)}" value="${esc(items.every((i) => i.params[p.k] === items[0].params[p.k]) ? items[0].params[p.k] ?? "" : "")}" placeholder="разные"`))).join("");
+      }
+      html += `<div class="row"><button data-act="mkTpl">Шаблон из выделенного</button><button data-act="dup">Дублировать</button><button class="danger" data-act="del">Удалить</button></div>`;
+      box.innerHTML = html;
+      return;
+    }
+    const it = items[0];
+    if (it.type === "leader") {
+      box.innerHTML = `<h3>Выноска</h3>
+        ${field("Текст", inp(`type="text" data-lset="text" value="${esc(it.text || "")}" placeholder="авто: ${esc(V.leaderText(Object.assign({}, it, { text: "" })))}"`))}
+        ${field("Вторая строка", inp(`type="text" data-lset="text2" value="${esc(it.text2 || "")}" placeholder="например, 10шт"`))}
+        ${field("Высота текста", inp(`type="number" step="0.5" min="1.5" data-lset="size" value="${esc(it.size || 5)}"`))}
+        ${field("Полка", `<select data-lset="side"><option value="auto">от деталей</option><option value="left"${it.side === "left" ? " selected" : ""}>влево</option><option value="right"${it.side === "right" ? " selected" : ""}>вправо</option></select>`)}
+        <p class="note">Целей: ${(it.targets || []).length}. Пустой текст — номер позиции подставится сам.</p>
+        <div class="row"><button data-act="cnt">Вторая строка = «${(it.targets || []).length}шт»</button><button class="danger" data-act="del">Удалить</button></div>`;
+      return;
+    }
+    const t = V.tpl(it.tpl);
+    const num = sp.byEl.get(it.id);
+    const presets = (k) => `<div class="presets">${V.PRESETS.map((p) => `<button data-${k}="${p.a}" title="Клавиша ${p.key}">${p.name}</button>`).join("")}</div>`;
+    box.innerHTML = `<h3>${esc(t.name)}${num ? `<span class="pos">поз. ${num}</span>` : ""}</h3>
+      ${(t.params || []).map((p) => field(esc(p.label), inp(`type="text" data-param="${esc(p.k)}" value="${esc(it.params[p.k] ?? "")}"`))).join("")}
+      ${t.spec && t.spec.on ? `<label class="chk"><input type="checkbox" data-nospec${it.nospec ? " checked" : ""}> не включать в спецификацию</label>` : ""}
+      <h4>На схеме</h4>
+      ${field("Направление, °", inp(`type="number" step="15" data-el="dir" value="${f3(it.dir)}"`))}
+      ${presets("dir")}
+      ${t.dirs === 2 ? field(t.id === "elbow" ? "После поворота, °" : "Ответвление, °", inp(`type="number" step="15" data-el="dir2" value="${f3(it.dir2)}"`)) + presets("dir2") : ""}
+      ${t.L > 0 || it.L > 0 ? field("Длина на листе, мм", inp(`type="number" step="0.5" min="0.5" data-el="L" value="${f3(it.L)}"`)) : ""}
+      ${t.dirs === 2 ? field("Длина ветки, мм", inp(`type="number" step="0.5" min="0.5" data-el="L2" value="${f3(it.L2)}"`)) : ""}
+      ${field("Засечки", `<select data-el="tick"><option value="auto">авто</option>${[0, 30, 90, 150].map((a) => `<option value="${a}"${String(it.tick) === String(a) ? " selected" : ""}>${a}°</option>`).join("")}</select>`)}
+      <div class="row">${t.chain ? `<button data-act="repeat">Размножить…</button>` : ""}<button data-act="dup">Дублировать</button><button class="danger" data-act="del">Удалить</button></div>
+      <div class="row" id="repeatRow" hidden>${inp('type="number" id="repN" min="1" max="99" value="4" style="width:80px"')}<button data-act="repeatGo">Добавить звеньев</button></div>`;
+  }
+
+  // ---------- спецификация ----------
+  function renderSpec() {
+    const sp = V.spec();
+    const st = V.scheme.settings;
+    $("#specTitle").textContent = `Спецификация — ${sp.rows.length} поз., ${String(sp.total).replace(".", ",")} м²`;
+    const n = (x) => (x === null || x === undefined ? "—" : String(x).replace(".", ","));
+    $("#specBody").innerHTML = sp.rows.length ? `<table class="st"><thead><tr><th>№</th><th>Наименование</th><th>Размеры</th><th>Длина, мм</th><th>Сталь</th><th>мм</th><th>Фланец</th><th>Кол-во</th><th>Площ. ед., м²</th><th>Общая, м²</th><th>Примечание</th></tr></thead><tbody>${sp.rows.map((r) => `<tr data-num="${r.num}"><td class="n">${r.num}</td><td>${esc(r.name)}</td><td>${esc(r.size)}</td><td class="n">${esc(r.len)}</td><td>${esc(st.steel)}</td><td>${esc(st.mm)}</td><td>${esc(st.flange)}</td><td class="n">${r.qty}</td><td class="n">${n(r.unit)}</td><td class="n">${n(r.total)}</td><td>${esc(r.note || "")}</td></tr>`).join("")}<tr class="tot"><td></td><td colspan="8">Итого</td><td class="n">${n(sp.total)}</td><td></td></tr></tbody></table>` : `<p class="empty" style="padding:8px 12px">Пока пусто — поставьте детали на лист.</p>`;
+  }
+
+  function refreshAll() {
+    $("#schemeTitle").value = V.scheme.title;
+    renderTabs();
+    redraw();
+    renderProps();
+    renderSpec();
+    hint();
+  }
+  V.onChange((o) => {
+    if (o.history) {
+      // после отмены/открытия убираем выделение того, чего больше нет
+      ui.sel = new Set([...ui.sel].filter((id) => V.findItem(id)));
+      if ((V.scheme.cur || 0) >= V.scheme.sheets.length) V.scheme.cur = 0;
+    }
+    refreshAll();
+    if (o.history && ui.lastSheet !== V.sheet().id) { ui.lastSheet = V.sheet().id; fit(); }
+  });
+
+  // ---------- инструменты ----------
+  function setTool(tool, tplId) {
+    ui.tool = tool;
+    ui.tpl = tplId || null;
+    ui.phase = 0; ui.preview = null; ui.pending = null; ui.start = null; ui.leader = null; ui.snapPort = null;
+    if (tool === "place") { const t = V.tpl(tplId); ui.dir = t.dir !== undefined ? t.dir : ui.dir; ui.sel.clear(); }
+    if (tool === "leader") ui.leader = { targets: [] };
+    $$(".tool").forEach((b) => b.classList.toggle("on", b.dataset.tool === tool));
+    svg.classList.toggle("place", tool === "place");
+    svg.classList.toggle("leader", tool === "leader");
+    renderPalette();
+    redraw();
+    renderProps();
+    hint();
+  }
+  function cancelPlace() {
+    if (ui.tool === "place" && ui.phase) { ui.phase = 0; ui.pending = null; ui.start = null; ui.preview = null; drawOver(); hint(); return true; }
+    if (ui.tool === "leader" && ui.leader && ui.leader.targets.length) { ui.leader.targets = []; drawOver(); hint(); return true; }
+    return false;
+  }
+
+  function nearestFreePort(p, excl) {
+    const r = Math.max(1.6, 10 * pxMM());
+    let best = null;
+    for (const q of V.ports(V.sheet())) {
+      if (q.busy || (excl && excl.has(q.el.id))) continue;
+      const d = V.dist(p, q.p);
+      if (d < r && (!best || d < best.d)) best = Object.assign({ d }, q);
+    }
+    return best;
+  }
+  const snapPt = (p) => [V.round(p[0], 0.5), V.round(p[1], 0.5)];
+
+  function placeMove(p, shift) {
+    const t = V.tpl(ui.tpl);
+    if (ui.phase === 0) {
+      const port = nearestFreePort(p);
+      ui.snapPort = port;
+      const a = port ? port.p : snapPt(p);
+      const d = port && t.id !== "label" && t.id !== "marker" && t.id !== "title" ? port.dir : ui.dir;
+      ui.preview = V.makeEl(t.id, a[0], a[1], d);
+      if (t.dirs === 2) ui.preview.dir2 = ui.dir2 !== null ? ui.dir2 : V.norm(d + 90);
+    } else if (ui.phase === 1) {
+      const v = [p[0] - ui.start[0], p[1] - ui.start[1]];
+      const len = Math.hypot(v[0], v[1]);
+      let d = ui.dir;
+      if (len > 1.2) d = shift ? V.norm(Math.round(V.angOf(v[0], v[1]))) : V.snapAng(V.angOf(v[0], v[1]), 15);
+      const u = V.vec(d);
+      const L = Math.max(1, V.round(v[0] * u[0] + v[1] * u[1], 0.5));
+      ui.preview = V.makeEl(t.id, ui.start[0], ui.start[1], d);
+      ui.preview.L = len > 1.2 ? L : t.L;
+      ui.curDir = d;
+      ui.snapPort = null;
+    } else if (ui.phase === 2) {
+      const el = ui.pending;
+      const pv = pivotOf(el, t);
+      const v = [p[0] - pv[0], p[1] - pv[1]];
+      if (Math.hypot(v[0], v[1]) > 1) el.dir2 = shift ? V.norm(Math.round(V.angOf(v[0], v[1]))) : V.snapAng(V.angOf(v[0], v[1]), 15);
+      ui.preview = el;
+    }
+    drawOver();
+  }
+  function commitEl(el) {
+    const e = V.clone(el);
+    e.id = V.uid();
+    V.edit(() => V.sheet().items.push(e));
+    return e;
+  }
+  function placeClick(p, shift) {
+    const t = V.tpl(ui.tpl);
+    placeMove(p, shift);
+    if (ui.phase === 0) {
+      const el = ui.preview;
+      if (!el) return;
+      if (t.chain) { ui.start = [el.x, el.y]; ui.dir = el.dir; ui.phase = 1; placeMove(p, shift); }
+      else if (t.dirs === 2) { ui.pending = V.clone(el); ui.phase = 2; placeMove(p, shift); }
+      else { const e = commitEl(el); ui.dir = el.dir; flashSel(e); }
+    } else if (ui.phase === 1) {
+      const e = commitEl(ui.preview);
+      const out = V.geomOf(e).ports.find((x) => x.id === "b");
+      ui.dir = e.dir;
+      if (out) { ui.start = out.p; } else { ui.phase = 0; }
+      placeMove(p, shift);
+    } else if (ui.phase === 2) {
+      const e = commitEl(ui.pending);
+      ui.dir2 = null;
+      ui.phase = 0; ui.pending = null;
+      // после отвода/тройника сразу предлагаем вести трассу дальше
+      flashSel(e);
+      placeMove(p, shift);
+    }
+    hint();
+  }
+  function flashSel(e) { ui.hl = new Set([e.id]); redraw(); setTimeout(() => { ui.hl.clear(); redraw(); }, 500); }
+
+  // ---------- выноска ----------
+  function projT(el, p) {
+    const g = V.geomOf(el);
+    const line = g.shapes.find((s) => s.t === "line" || s.t === "poly");
+    if (!line) return 0.5;
+    const a = line.pts[0], b = line.pts[1] || a;
+    const d = [b[0] - a[0], b[1] - a[1]], l2 = d[0] * d[0] + d[1] * d[1];
+    if (!l2) return 0;
+    return Math.min(1, Math.max(0, ((p[0] - a[0]) * d[0] + (p[1] - a[1]) * d[1]) / l2));
+  }
+  function leaderClick(p, id, shift) {
+    const it = id ? V.findItem(id) : null;
+    if (it && it.type === "el") {
+      ui.leader.targets.push({ id: it.id, t: V.round(projT(it, p), 0.05) });
+      if (!shift && ui.leader.targets.length === 1) { /* ждём полку */ }
+    } else if (!ui.leader.targets.length) {
+      ui.leader.targets.push({ x: V.round(p[0], 0.5), y: V.round(p[1], 0.5) });
+    } else {
+      const ld = { id: V.uid(), type: "leader", targets: ui.leader.targets, sx: V.round(p[0], 0.5), sy: V.round(p[1], 0.5), size: 5, text: "", text2: "", side: "auto" };
+      if (ld.targets.every((t) => !t.id)) ld.text = "текст";
+      V.edit(() => V.sheet().items.push(ld));
+      ui.leader = { targets: [] };
+      ui.sel = new Set([ld.id]);
+      setTool("select");
+      ui.sel = new Set([ld.id]);
+      redraw(); renderProps();
+    }
+    drawOver(); hint();
+  }
+
+  // ---------- мышь ----------
+  function itemIdAt(e) {
+    const g = e.target.closest && e.target.closest("[data-id]");
+    return g ? g.getAttribute("data-id") : null;
+  }
+  svg.addEventListener("contextmenu", (e) => { e.preventDefault(); if (!cancelPlace() && ui.tool !== "select") setTool("select"); });
+  svg.addEventListener("wheel", (e) => {
+    e.preventDefault();
+    zoomAt(toMM(e), e.deltaY > 0 ? 1.15 : 1 / 1.15);
+  }, { passive: false });
+  svg.addEventListener("pointerdown", (e) => {
+    const p = toMM(e);
+    ui.mouse = p;
+    if (e.button === 1 || (e.button === 0 && ui.space)) {
+      ui.drag = { kind: "pan", sx: e.clientX, sy: e.clientY, vb: Object.assign({}, ui.vb) };
+      svg.setPointerCapture(e.pointerId);
+      svg.classList.add("pan");
+      return;
+    }
+    if (e.button !== 0) return;
+    if (ui.tool === "place") { placeClick(p, e.shiftKey); return; }
+    if (ui.tool === "leader") { leaderClick(p, itemIdAt(e), e.shiftKey); return; }
+    const h = e.target.getAttribute && e.target.getAttribute("data-handle");
+    if (h) {
+      ui.drag = { kind: "handle", h, id: [...ui.sel][0], snap: JSON.stringify(V.scheme), moved: false };
+      svg.setPointerCapture(e.pointerId);
+      return;
+    }
+    const id = itemIdAt(e);
+    if (id) {
+      if (e.shiftKey || e.ctrlKey) { if (ui.sel.has(id)) ui.sel.delete(id); else ui.sel.add(id); }
+      else if (!ui.sel.has(id)) ui.sel = new Set([id]);
+      const orig = {};
+      for (const sid of ui.sel) { const it = V.findItem(sid); if (it) orig[sid] = it.type === "leader" ? { sx: it.sx, sy: it.sy, tg: V.clone(it.targets) } : { x: it.x, y: it.y }; }
+      ui.drag = { kind: "move", start: p, orig, snap: JSON.stringify(V.scheme), moved: false };
+      svg.setPointerCapture(e.pointerId);
+      redraw(); renderProps(); hint();
+      return;
+    }
+    if (!e.shiftKey) ui.sel.clear();
+    ui.drag = { kind: "box", start: p, cur: null, add: e.shiftKey };
+    svg.setPointerCapture(e.pointerId);
+    redraw(); renderProps(); hint();
+  });
+  svg.addEventListener("pointermove", (e) => {
+    const p = toMM(e);
+    ui.mouse = p;
+    $("#coords").textContent = `x ${p[0].toFixed(1)}  y ${p[1].toFixed(1)} мм`;
+    const d = ui.drag;
+    if (d && d.kind === "pan") {
+      const k = pxMM();
+      ui.vb.x = d.vb.x - (e.clientX - d.sx) * k;
+      ui.vb.y = d.vb.y - (e.clientY - d.sy) * k;
+      applyVb();
+      drawOver();
+      return;
+    }
+    if (ui.tool === "place") { placeMove(p, e.shiftKey); return; }
+    if (ui.tool === "leader") { drawOver(); return; }
+    if (!d) {
+      const id = itemIdAt(e);
+      if (id !== ui.hover) { ui.hover = id; drawOver(); }
+      return;
+    }
+    if (d.kind === "box") { d.cur = p; drawOver(); return; }
+    if (d.kind === "move") {
+      let dx = V.round(p[0] - d.start[0], 0.5), dy = V.round(p[1] - d.start[1], 0.5);
+      if (!d.moved && Math.hypot(dx, dy) < 0.5) return;
+      d.moved = true;
+      // прилипание порта одиночной детали к свободному порту соседа
+      if (ui.sel.size === 1) {
+        const it = V.findItem([...ui.sel][0]);
+        if (it && it.type === "el") {
+          const o = d.orig[it.id];
+          it.x = o.x + dx; it.y = o.y + dy;
+          let best = null;
+          for (const mp of V.geomOf(it).ports) {
+            const q = nearestFreePort(mp.p, new Set([it.id]));
+            if (q && (!best || q.d < best.d)) best = { d: q.d, ddx: q.p[0] - mp.p[0], ddy: q.p[1] - mp.p[1] };
+          }
+          if (best) { dx += best.ddx; dy += best.ddy; }
+        }
+      }
+      for (const sid of ui.sel) {
+        const it = V.findItem(sid), o = d.orig[sid];
+        if (!it || !o) continue;
+        if (it.type === "leader") {
+          it.sx = o.sx + dx; it.sy = o.sy + dy;
+          it.targets = o.tg.map((t) => (t.id ? t : { x: t.x + dx, y: t.y + dy }));
+        } else { it.x = V.round(o.x + dx, 0.05); it.y = V.round(o.y + dy, 0.05); }
+      }
+      V._spec = null;
+      redraw();
+      return;
+    }
+    if (d.kind === "handle") {
+      const it = V.findItem(d.id);
+      if (!it) return;
+      d.moved = true;
+      if (d.h === "leader") { it.sx = V.round(p[0], 0.5); it.sy = V.round(p[1], 0.5); }
+      else {
+        const t = V.tpl(it.tpl);
+        const base = d.h === "end" ? [it.x, it.y] : pivotOf(it, t);
+        const v = [p[0] - base[0], p[1] - base[1]];
+        if (Math.hypot(v[0], v[1]) > 0.8) {
+          const a = e.shiftKey ? V.norm(Math.round(V.angOf(v[0], v[1]))) : V.snapAng(V.angOf(v[0], v[1]), 15);
+          const u = V.vec(a);
+          const L = Math.max(0.5, V.round(v[0] * u[0] + v[1] * u[1], 0.5));
+          if (d.h === "end") { it.dir = a; it.L = L; } else { it.dir2 = a; it.L2 = L; }
+        }
+      }
+      V._spec = null;
+      redraw();
+    }
+  });
+  svg.addEventListener("pointerup", (e) => {
+    const d = ui.drag;
+    ui.drag = null;
+    svg.classList.remove("pan");
+    if (!d) return;
+    if ((d.kind === "move" || d.kind === "handle") && d.moved) {
+      V.hist.undo.push(d.snap);
+      V.hist.redo = [];
+      V.changed();
+      renderProps();
+      return;
+    }
+    if (d.kind === "box" && d.cur) {
+      const x0 = Math.min(d.start[0], d.cur[0]), x1 = Math.max(d.start[0], d.cur[0]);
+      const y0 = Math.min(d.start[1], d.cur[1]), y1 = Math.max(d.start[1], d.cur[1]);
+      if (x1 - x0 > 0.5 || y1 - y0 > 0.5) {
+        for (const it of V.sheet().items) {
+          let b = null;
+          try { b = V.shapesBox(V.itemShapes(it)); } catch (err) { b = null; }
+          if (b && b[0] >= x0 && b[2] <= x1 && b[1] >= y0 && b[3] <= y1) ui.sel.add(it.id);
+        }
+      }
+      redraw(); renderProps(); hint();
+    }
+    drawOver();
+  });
+  svg.addEventListener("dblclick", (e) => {
+    if (ui.tool === "place" && ui.phase === 1) { cancelPlace(); return; }
+    const id = itemIdAt(e);
+    if (id && ui.tool === "select") { const f = $("#props input[data-param], #props input[data-lset]"); if (f) { f.focus(); f.select(); } }
+  });
+  svg.addEventListener("pointerleave", () => { if (ui.hover) { ui.hover = null; drawOver(); } });
+
+  // ---------- клавиатура ----------
+  function inField(e) { const t = e.target; return t && (t.tagName === "INPUT" || t.tagName === "TEXTAREA" || t.tagName === "SELECT" || t.isContentEditable); }
+  function delSel() {
+    if (!ui.sel.size) return;
+    const ids = new Set(ui.sel);
+    V.edit(() => {
+      for (const sh of V.scheme.sheets) {
+        sh.items = sh.items.filter((it) => !ids.has(it.id));
+        for (const ld of sh.items) if (ld.type === "leader") ld.targets = ld.targets.filter((t) => !t.id || !ids.has(t.id));
+        sh.items = sh.items.filter((it) => it.type !== "leader" || it.targets.length);
+      }
+    });
+    ui.sel.clear();
+    renderProps();
+  }
+  function copySel() {
+    const items = [...ui.sel].map(V.findItem).filter(Boolean);
+    if (items.length) ui.clip = V.clone(items);
+  }
+  function paste(offset) {
+    if (!ui.clip || !ui.clip.length) return;
+    const map = {};
+    const fresh = ui.clip.map((it) => { const c = V.clone(it); map[it.id] = c.id = V.uid(); return c; });
+    for (const c of fresh) {
+      if (c.type === "el") { c.x += offset; c.y += offset; }
+      else { c.sx += offset; c.sy += offset; c.targets = c.targets.map((t) => (t.id ? (map[t.id] ? { id: map[t.id], t: t.t } : t) : { x: t.x + offset, y: t.y + offset })); }
+    }
+    V.edit(() => V.sheet().items.push(...fresh));
+    ui.sel = new Set(fresh.map((c) => c.id));
+    ui.clip = V.clone(fresh);
+    redraw(); renderProps();
+  }
+  window.addEventListener("keydown", (e) => {
+    if (e.key === " " && !inField(e)) { ui.space = true; svg.classList.add("pan"); e.preventDefault(); return; }
+    if (inField(e)) { if (e.key === "Escape") e.target.blur(); return; }
+    if ($("#tplDlg").open || $("#helpDlg").open) return;
+    const k = e.key.toLowerCase();
+    if ((e.ctrlKey || e.metaKey) && k === "z" && !e.shiftKey) { e.preventDefault(); V.undo(); return; }
+    if ((e.ctrlKey || e.metaKey) && (k === "y" || (k === "z" && e.shiftKey))) { e.preventDefault(); V.redo(); return; }
+    if ((e.ctrlKey || e.metaKey) && k === "s") { e.preventDefault(); V.io.save(e.shiftKey); return; }
+    if ((e.ctrlKey || e.metaKey) && k === "o") { e.preventDefault(); V.io.open(); return; }
+    if ((e.ctrlKey || e.metaKey) && k === "c") { copySel(); return; }
+    if ((e.ctrlKey || e.metaKey) && k === "v") { e.preventDefault(); paste(5); return; }
+    if ((e.ctrlKey || e.metaKey) && k === "d") { e.preventDefault(); copySel(); paste(5); return; }
+    if ((e.ctrlKey || e.metaKey) && k === "a") { e.preventDefault(); ui.sel = new Set(V.sheet().items.map((i) => i.id)); redraw(); renderProps(); return; }
+    if (e.key === "Escape") { if (!cancelPlace()) { if (ui.tool !== "select") setTool("select"); else { ui.sel.clear(); redraw(); renderProps(); } } return; }
+    if (e.key === "Delete" || e.key === "Backspace") { delSel(); return; }
+    if (k === "v" || k === "м") { setTool("select"); return; }
+    if (k === "l" || k === "д") { setTool("leader"); return; }
+    if (k === "f" || k === "а") { fit(); return; }
+    const preset = V.PRESETS.find((p) => p.key === e.key);
+    if (preset || k === "r" || k === "к") {
+      const delta = (a) => (preset ? preset.a : V.norm(a + (e.shiftKey ? -15 : 15)));
+      if (ui.tool === "place") {
+        if (ui.phase === 2 && ui.pending) ui.pending.dir2 = delta(ui.pending.dir2);
+        else { ui.dir = delta(ui.dir); if (ui.phase === 1) ui.curDir = ui.dir; }
+        placeMove(ui.mouse, false);
+        hint();
+      } else if (ui.sel.size === 1) {
+        const it = V.findItem([...ui.sel][0]);
+        if (it && it.type === "el") { V.edit(() => { it.dir = delta(it.dir); }); renderProps(); }
+      }
+      return;
+    }
+    if (e.key.startsWith("Arrow") && ui.sel.size) {
+      e.preventDefault();
+      const st = e.shiftKey ? 5 : 0.5;
+      const dx = e.key === "ArrowLeft" ? -st : e.key === "ArrowRight" ? st : 0, dy = e.key === "ArrowUp" ? -st : e.key === "ArrowDown" ? st : 0;
+      V.edit(() => {
+        for (const id of ui.sel) {
+          const it = V.findItem(id);
+          if (!it) continue;
+          if (it.type === "el") { it.x += dx; it.y += dy; } else { it.sx += dx; it.sy += dy; it.targets = it.targets.map((t) => (t.id ? t : { x: t.x + dx, y: t.y + dy })); }
+        }
+      });
+    }
+  });
+  window.addEventListener("keyup", (e) => { if (e.key === " ") { ui.space = false; svg.classList.remove("pan"); } });
+
+  // ---------- панель свойств: правки ----------
+  $("#props").addEventListener("change", (e) => {
+    const el = e.target;
+    const it = ui.sel.size === 1 ? V.findItem([...ui.sel][0]) : null;
+    if (el.dataset.set) {
+      V.edit(() => {
+        if (el.dataset.set === "title") V.scheme.title = el.value;
+        else V.scheme.settings[el.dataset.set] = el.dataset.set === "std" ? +el.value || 1250 : el.value;
+      });
+      return;
+    }
+    if (el.dataset.sheetset) {
+      const sh = V.sheet();
+      V.edit(() => {
+        const k = el.dataset.sheetset;
+        sh[k] = k === "frame" ? el.value === "1" : el.value;
+      });
+      if (el.dataset.sheetset === "orient") fit();
+      return;
+    }
+    if (el.dataset.mparam) {
+      if (!el.value) return;
+      V.edit(() => { for (const id of ui.sel) { const x = V.findItem(id); if (x && x.params) x.params[el.dataset.mparam] = el.value; } });
+      return;
+    }
+    if (!it) return;
+    if (el.dataset.param) V.edit(() => { it.params[el.dataset.param] = el.value; });
+    if (el.dataset.el) {
+      const k = el.dataset.el;
+      V.edit(() => {
+        if (k === "tick") { if (el.value === "auto") delete it.tick; else it.tick = +el.value; }
+        else if (k === "dir" || k === "dir2") it[k] = V.norm(+el.value || 0);
+        else it[k] = Math.max(0.5, +el.value || 0.5);
+      });
+    }
+    if (el.dataset.lset) V.edit(() => { it[el.dataset.lset] = el.dataset.lset === "size" ? Math.max(1.5, +el.value || 5) : el.value; });
+    if (el.hasAttribute("data-nospec")) V.edit(() => { it.nospec = el.checked; });
+  });
+  $("#props").addEventListener("click", (e) => {
+    const b = e.target.closest("button");
+    if (!b) return;
+    const it = ui.sel.size === 1 ? V.findItem([...ui.sel][0]) : null;
+    if (b.dataset.dir !== undefined && it) { V.edit(() => { it.dir = +b.dataset.dir; }); renderProps(); return; }
+    if (b.dataset.dir2 !== undefined && it) { V.edit(() => { it.dir2 = +b.dataset.dir2; }); renderProps(); return; }
+    const act = b.dataset.act;
+    if (act === "del") delSel();
+    if (act === "dup") { copySel(); paste(5); }
+    if (act === "repeat") { $("#repeatRow").hidden = false; $("#repN").focus(); }
+    if (act === "repeatGo" && it) {
+      const n = Math.min(99, Math.max(1, +$("#repN").value || 1));
+      V.edit(() => {
+        let cur = it;
+        for (let i = 0; i < n; i++) {
+          const out = V.geomOf(cur).ports.find((x) => x.id === "b");
+          if (!out) break;
+          const c = V.clone(cur); c.id = V.uid(); c.x = out.p[0]; c.y = out.p[1];
+          V.sheet().items.push(c);
+          cur = c;
+        }
+      });
+    }
+    if (act === "cnt" && it) V.edit(() => { it.text2 = it.targets.length + "шт"; });
+    if (act === "autoLd") {
+      const add = V.autoLeaders(V.sheet());
+      if (!add.length) { V.io.toast("У всех деталей уже есть выноски"); return; }
+      V.edit(() => V.sheet().items.push(...add));
+      V.io.toast(`Добавлено выносок: ${add.length}`);
+    }
+    if (act === "clearLd") {
+      const n = V.sheet().items.filter((i) => i.type === "leader" && !i.text).length;
+      if (!n || !window.confirm(`Убрать номерные выноски с листа (${n} шт.)? Текстовые надписи останутся.`)) return;
+      V.edit(() => { const sh = V.sheet(); sh.items = sh.items.filter((i) => !(i.type === "leader" && !i.text)); });
+    }
+    if (act === "mkTpl") V.tplEditor.fromSelection([...ui.sel].map(V.findItem).filter(Boolean));
+    if (act === "delSheet" && V.scheme.sheets.length > 1) {
+      if (!window.confirm(`Удалить лист «${V.sheet().name}» со всеми деталями?`)) return;
+      V.edit(() => { V.scheme.sheets.splice(V.scheme.cur || 0, 1); V.scheme.cur = 0; });
+      setSheet(0);
+    }
+    if (act === "dupSheet") {
+      const c = V.clone(V.sheet()); c.id = V.uid(); c.name += " (копия)";
+      const map = {};
+      for (const i of c.items) { const n = V.uid(); map[i.id] = n; i.id = n; }
+      for (const i of c.items) if (i.type === "leader") i.targets = i.targets.map((t) => (t.id ? { id: map[t.id] || t.id, t: t.t } : t));
+      V.edit(() => { V.scheme.sheets.splice((V.scheme.cur || 0) + 1, 0, c); });
+      setSheet((V.scheme.cur || 0) + 1);
+    }
+  });
+
+  // ---------- верхняя панель ----------
+  $("#schemeTitle").addEventListener("change", (e) => V.edit(() => { V.scheme.title = e.target.value || "Схема"; }));
+  $("#bNew").onclick = () => {
+    if (!window.confirm("Начать новую схему? Текущая останется в автосохранении до следующего изменения — сохраните её в файл, если нужна.")) return;
+    V.io.resetHandle();
+    V.setScheme(V.newScheme());
+    ui.sel.clear();
+    fit();
+  };
+  $("#bOpen").onclick = () => V.io.open();
+  $("#bSave").onclick = () => V.io.save(false);
+  $("#bUndo").onclick = () => V.undo();
+  $("#bRedo").onclick = () => V.redo();
+  $("#bTpl").onclick = () => V.tplEditor.open();
+  $("#bHelp").onclick = () => $("#helpDlg").showModal();
+  $("#helpClose").onclick = () => $("#helpDlg").close();
+  $("#bExport").onclick = (e) => { e.stopPropagation(); $("#exportMenu").hidden = !$("#exportMenu").hidden; };
+  document.addEventListener("click", () => ($("#exportMenu").hidden = true));
+  $("#exportMenu").addEventListener("click", (e) => {
+    const k = e.target.dataset.exp;
+    if (k === "pdf") V.io.print();
+    if (k === "svg") V.io.exportSvg();
+    if (k === "png") V.io.exportPng();
+    if (k === "dxf") V.io.exportDxf();
+    if (k === "csv") V.io.specCsv();
+  });
+  $("#specCopy").onclick = (e) => { e.stopPropagation(); V.io.specCopy(); };
+  $("#specCsv").onclick = (e) => { e.stopPropagation(); V.io.specCsv(); };
+  function setSpecOpen(open) {
+    $("#specPanel").classList.toggle("collapsed", !open);
+    $("#specToggle").setAttribute("aria-expanded", open);
+    V.store.set("vsb.specOpen", open ? "1" : "0");
+    setTimeout(() => { applyVb(); drawOver(); }, 0);
+  }
+  $("#specToggle").onclick = () => setSpecOpen($("#specPanel").classList.contains("collapsed"));
+  if (V.store.get("vsb.specOpen") === "1") setSpecOpen(true);
+  $("#specBody").addEventListener("click", (e) => {
+    const tr = e.target.closest("tr[data-num]");
+    if (!tr) return;
+    const n = +tr.dataset.num;
+    const sp = V.spec();
+    const ids = [...sp.byEl.entries()].filter(([, v]) => v === n).map(([k]) => k);
+    const onSheet = ids.filter((id) => V.sheet().items.some((i) => i.id === id));
+    if (!onSheet.length) {
+      const si = V.scheme.sheets.findIndex((sh) => sh.items.some((i) => ids.includes(i.id)));
+      if (si >= 0) setSheet(si);
+    }
+    setTool("select");
+    ui.sel = new Set(ids.filter((id) => V.sheet().items.some((i) => i.id === id)));
+    redraw(); renderProps();
+  });
+
+  $$(".tool").forEach((b) => (b.onclick = () => setTool(b.dataset.tool)));
+  $("#palList").addEventListener("click", (e) => {
+    const b = e.target.closest("[data-tpl]");
+    if (!b) return;
+    if (ui.tool === "place" && ui.tpl === b.dataset.tpl) setTool("select");
+    else setTool("place", b.dataset.tpl);
+  });
+  $("#palSearch").addEventListener("input", renderPalette);
+  $("#tabs").addEventListener("click", (e) => { const b = e.target.closest("[data-sheet]"); if (b) setSheet(+b.dataset.sheet); });
+  $("#tabs").addEventListener("dblclick", (e) => {
+    const b = e.target.closest("[data-sheet]");
+    if (!b) return;
+    const sh = V.scheme.sheets[+b.dataset.sheet];
+    const name = window.prompt("Название листа", sh.name);
+    if (name) V.edit(() => { sh.name = name; });
+  });
+  $("#bAddSheet").onclick = () => {
+    const cur = V.sheet();
+    const sh = { id: V.uid(), name: "Лист " + (V.scheme.sheets.length + 1), orient: cur.orient || "P", frame: true, items: [] };
+    V.edit(() => V.scheme.sheets.push(sh));
+    setSheet(V.scheme.sheets.length - 1);
+  };
+  $$('input[name="orient"]').forEach((r) => r.addEventListener("change", () => {
+    if (!r.checked) return;
+    const sh = V.sheet();
+    if (sh.orient === r.value) return;
+    V.edit(() => { sh.orient = r.value; });
+    fit();
+  }));
+  $("#cGrid").addEventListener("change", (e) => { ui.grid = e.target.checked; redraw(); });
+  $("#bZoomIn").onclick = () => zoomAt([ui.vb.x + ui.vb.w / 2, ui.vb.y + ui.vb.h / 2], 1 / 1.25);
+  $("#bZoomOut").onclick = () => zoomAt([ui.vb.x + ui.vb.w / 2, ui.vb.y + ui.vb.h / 2], 1.25);
+  $("#bFit").onclick = fit;
+  new ResizeObserver(() => { if (ui.vb) { applyVb(); drawOver(); } }).observe(wrap);
+
+  V.editorApi = { refreshAll, renderPalette, redraw, setTool, fit, ui };
+
+  // ---------- запуск ----------
+  V.loadLibrary();
+  const saved = V.loadAutosave();
+  V.setScheme(saved || V.demoScheme());
+  ui.lastSheet = V.sheet().id;
+  renderPalette();
+  fit();
+  refreshAll();
+  if (!saved) setTimeout(() => V.io.toast("Открыт пример — фрагмент ДВ1а. «Новая» — чистый лист"), 400);
+})(VSB);
+
+</script>
+</body>
+</html>
