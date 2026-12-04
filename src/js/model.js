@@ -14,25 +14,44 @@
   V.lib = {};
   V.userLib = [];
   V.prepTpl = (t) => { const c = V.clone(t); delete c._parsed; return c; };
+  // Удалённые шаблоны не показываются в палитре, но остаются в библиотеке:
+  // детали, уже стоящие на схемах, рисуются как прежде, а шаблон можно вернуть.
+  const LS_HIDDEN = "vsb.hidden.v1";
+  V.hidden = new Set();
   V.loadLibrary = function () {
     V.lib = {};
     for (const t of V.DEFAULT_TEMPLATES) V.lib[t.id] = Object.assign(V.prepTpl(t), { builtin: true });
     try { V.userLib = JSON.parse(store.get(LS_LIB) || "[]"); } catch (e) { V.userLib = []; }
     for (const t of V.userLib) V.lib[t.id] = Object.assign(V.prepTpl(t), { builtin: false, modified: !!V.DEFAULT_TEMPLATES.find((d) => d.id === t.id) });
+    try { V.hidden = new Set(JSON.parse(store.get(LS_HIDDEN) || "[]")); } catch (e) { V.hidden = new Set(); }
+    for (const id in V.lib) V.lib[id].hidden = V.hidden.has(id);
   };
-  V.saveLibrary = () => store.set(LS_LIB, JSON.stringify(V.userLib));
+  V.saveLibrary = () => { store.set(LS_LIB, JSON.stringify(V.userLib)); store.set(LS_HIDDEN, JSON.stringify([...V.hidden])); };
   V.putTemplate = function (t) {
     const c = V.prepTpl(t);
-    delete c.builtin; delete c.modified;
+    delete c.builtin; delete c.modified; delete c.hidden;
     V.userLib = V.userLib.filter((x) => x.id !== c.id).concat([c]);
+    V.hidden.delete(c.id);
     V.saveLibrary();
     V.loadLibrary();
   };
+  // вернуть стандартный вид изменённого встроенного шаблона
   V.removeTemplate = function (id) {
     V.userLib = V.userLib.filter((x) => x.id !== id);
     V.saveLibrary();
     V.loadLibrary();
   };
+  V.deleteTemplate = function (id) { V.hidden.add(id); V.saveLibrary(); V.loadLibrary(); };
+  V.restoreTemplate = function (id) { V.hidden.delete(id); V.saveLibrary(); V.loadLibrary(); };
+  // насовсем — только свои шаблоны (встроенные остаются в коде программы)
+  V.purgeTemplate = function (id) {
+    V.userLib = V.userLib.filter((x) => x.id !== id);
+    if (!V.DEFAULT_TEMPLATES.find((d) => d.id === id)) V.hidden.delete(id);
+    V.saveLibrary();
+    V.loadLibrary();
+  };
+  V.usage = (id) => (V.scheme ? V.scheme.sheets.reduce((s, sh) => s + sh.items.filter((i) => i.tpl === id).length, 0) : 0);
+  V.visibleTemplates = () => Object.values(V.lib).filter((t) => !t.hidden);
   V.MISSING = { id: "?", name: "Шаблон не найден", cat: "", dirs: 1, L: 6, params: [], spec: { on: false }, dsl: "line 0 ; L*u ink dash\ntext 0 \"?\" size=3" };
   V.tpl = (id) => V.lib[id] || V.MISSING;
 
@@ -195,27 +214,80 @@
     return order;
   };
 
+  // Ручной номер позиции детали (пусто — номер ставится автоматически)
+  V.manualPos = (el) => (el && el.pos !== undefined && el.pos !== null && String(el.pos).trim() !== "" ? String(el.pos).trim() : "");
+  const numVal = (n) => { const v = parseFloat(String(n).replace(",", ".")); return isFinite(v) ? v : Infinity; };
+
+  // Спецификация всей схемы: позиции, номера, количество по листам.
+  // Одинаковые детали — одна позиция. Ручной номер выделяет детали в свою позицию;
+  // остальные нумеруются по порядку обхода, пропуская занятые вручную номера.
   V.spec = function () {
     if (V._spec) return V._spec;
-    const rows = [], byKey = new Map(), byEl = new Map();
+    const sheetOf = new Map();
+    for (const sh of V.scheme.sheets) for (const it of sh.items) sheetOf.set(it.id, sh.id);
+    const rows = [], byKey = new Map(), byEl = new Map(), rowOf = new Map();
+    const loose = []; // детали вне спецификации, но с ручным номером (номер только на выноске)
     for (const el of V.traverse()) {
       const s = V.specOf(el);
-      if (!s) continue;
-      if (!byKey.has(s.key)) {
-        const row = { num: rows.length + 1, name: s.name, size: s.size, len: s.len, qty: 0, unit: s.area === null ? null : V.round2(s.area), note: "" };
+      const manual = V.manualPos(el);
+      if (!s) { if (manual) loose.push([el.id, manual]); continue; }
+      const key = s.key + "|#" + manual;
+      if (!byKey.has(key)) {
+        const row = { num: null, manual, name: s.name, size: s.size, len: s.len, qty: 0, bySheet: {}, unit: s.area === null ? null : V.round2(s.area), note: "", ids: [] };
         const t = V.tpl(el.tpl);
         if (t.spec && (t.spec.area === "tee" || t.id === "cross")) row.note = "см. эскиз";
         rows.push(row);
-        byKey.set(s.key, row);
+        byKey.set(key, row);
       }
-      const row = byKey.get(s.key);
+      const row = byKey.get(key);
       row.qty++;
-      byEl.set(el.id, row.num);
+      row.ids.push(el.id);
+      const sid = sheetOf.get(el.id);
+      row.bySheet[sid] = (row.bySheet[sid] || 0) + 1;
+      rowOf.set(el.id, row);
     }
-    for (const r of rows) r.total = r.unit === null ? null : V.round2(r.unit * r.qty);
+    const used = new Set(rows.filter((r) => r.manual).map((r) => r.manual).concat(loose.map((l) => l[1])));
+    let n = 1;
+    for (const r of rows) {
+      if (r.manual) { r.num = /^\d+$/.test(r.manual) ? +r.manual : r.manual; continue; }
+      while (used.has(String(n))) n++;
+      r.num = n++;
+    }
+    rows.forEach((r, i) => (r._i = i));
+    rows.sort((a, b) => numVal(a.num) - numVal(b.num) || String(a.num).localeCompare(String(b.num)) || a._i - b._i);
+    const seen = new Map();
+    for (const r of rows) { const k = String(r.num); seen.set(k, (seen.get(k) || 0) + 1); }
+    for (const r of rows) if (seen.get(String(r.num)) > 1) { r.dup = true; r.note = (r.note ? r.note + "; " : "") + "номер повторяется"; }
+    for (const r of rows) { r.total = r.unit === null ? null : V.round2(r.unit * r.qty); for (const id of r.ids) byEl.set(id, r.num); }
+    for (const [id, m] of loose) byEl.set(id, /^\d+$/.test(m) ? +m : m);
     const total = V.round2(rows.reduce((s, r) => s + (r.total || 0), 0));
-    V._spec = { rows, byEl, total };
+    const count = rows.reduce((s, r) => s + r.qty, 0);
+    V._spec = { rows, byEl, rowOf, total, count };
     return V._spec;
+  };
+
+  // Вид спецификации: вся схема или один лист (номера позиций — общие для схемы)
+  V.specView = function (sheetId) {
+    const sp = V.spec();
+    if (!sheetId) return { rows: sp.rows, total: sp.total, count: sp.count };
+    const rows = sp.rows.filter((r) => r.bySheet[sheetId]).map((r) => {
+      const qty = r.bySheet[sheetId];
+      return Object.assign({}, r, { qty, total: r.unit === null ? null : V.round2(r.unit * qty) });
+    });
+    return { rows, total: V.round2(rows.reduce((s, r) => s + (r.total || 0), 0)), count: rows.reduce((s, r) => s + r.qty, 0) };
+  };
+
+  // Подсчёт деталей по наименованию (без размеров): для сводки и выделения
+  V.countByName = function (els) {
+    const m = new Map();
+    let all = 0;
+    for (const el of els) {
+      const s = el && el.type === "el" ? V.specOf(el) : null;
+      if (!s) continue;
+      m.set(s.name, (m.get(s.name) || 0) + 1);
+      all++;
+    }
+    return { all, list: [...m.entries()].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0])) };
   };
 
   // ---------- выноски ----------
@@ -253,6 +325,50 @@
   }
   const boxHit = (a, b, m) => !(a[0] + a[2] + m < b[0] || b[0] + b[2] + m < a[0] || a[1] + a[3] + m < b[1] || b[1] + b[3] + m < a[1]);
 
+  // Препятствия листа для расстановки выносок: линии деталей, тексты, уже стоящие выноски
+  function obstacles(sheet, skipIds) {
+    const segs = [], boxes = [], lines = [];
+    for (const it of sheet.items) {
+      if (it.type !== "el") continue;
+      for (const s of V.geomOf(it).shapes) {
+        if (s.pts) for (let i = 1; i < s.pts.length; i++) segs.push([s.pts[i - 1], s.pts[i]]);
+        if (s.t === "text") { const w = V.textW(s.text, s.size); const x0 = s.anchor === "middle" ? s.at[0] - w / 2 : s.anchor === "end" ? s.at[0] - w : s.at[0]; boxes.push([x0, s.at[1] - s.size, w, s.size + 1]); }
+      }
+    }
+    for (const it of sheet.items) if (it.type === "leader" && !(skipIds && skipIds.has(it.id))) { const g = V.leaderGeom(it); boxes.push(g.box); g.lines.forEach((l) => lines.push(l)); }
+    return { segs, boxes, lines };
+  }
+
+  // Подобрать место полки рядом с целями так, чтобы не задеть трассу, тексты и другие выноски
+  function placeLeader(sheet, obs, base) {
+    const pts = base.targets.map(V.targetPoint).filter(Boolean);
+    const c = pts.length ? [pts.reduce((s, p) => s + p[0], 0) / pts.length, pts.reduce((s, p) => s + p[1], 0) / pts.length] : [base.sx, base.sy];
+    const [W, H] = V.sheetSize(sheet), fr = V.FRAME;
+    let best = null;
+    for (const r of [9, 13, 17, 22, 28, 35]) {
+      for (const [kx, ky] of [[1, -0.7], [-1, -0.7], [1, 0.7], [-1, 0.7], [0.35, -1], [-0.35, -1], [0.35, 1], [-0.35, 1]]) {
+        const ld = Object.assign({}, base, { sx: V.round(c[0] + kx * r, 0.5), sy: V.round(c[1] + ky * r, 0.5) });
+        const lg = V.leaderGeom(ld);
+        const b = lg.box;
+        let cost = r;
+        if (b[0] < fr.left + 1 || b[1] < fr.top + 1 || b[0] + b[2] > W - fr.right - 1 || b[1] + b[3] > H - fr.bottom - 1) cost += 1000;
+        for (const s of obs.segs) if (segRect(s[0], s[1], b)) cost += 300;
+        for (const ob of obs.boxes) if (boxHit(ob, b, 1)) cost += 400;
+        const rays = lg.lines.slice(lg.lines.length - pts.length);
+        for (const l of rays) for (const ob of obs.boxes) if (segRect(l[0], l[1], ob)) cost += 150;
+        for (const ln of obs.lines) if (segRect(ln[0], ln[1], b)) cost += 150;
+        // лучи к деталям не должны резать собственные подписи
+        const own = lg.texts.map((t) => [t.at[0] - 0.3, t.at[1] - t.size, V.textW(t.text, t.size) + 0.6, t.size + 0.6]);
+        for (const l of rays) for (const ob of own) if (segRect(l[0], l[1], ob)) cost += 200;
+        if (!best || cost < best.cost) best = { cost, ld, lg };
+      }
+      if (best && best.cost < 100) break;
+    }
+    obs.boxes.push(best.lg.box);
+    best.lg.lines.forEach((l) => obs.lines.push(l));
+    return best.ld;
+  }
+
   // Выноски ко всем деталям листа без выносок: одинаковые звенья подряд — одной выноской-веером
   V.autoLeaders = function (sheet) {
     const sp = V.spec();
@@ -270,51 +386,20 @@
       if (cur && cur.n === n && cur.last.dir === el.dir && touch(cur.last, el)) { cur.els.push(el); cur.last = el; }
       else { cur = { n, els: [el], last: el }; groups.push(cur); }
     }
-    // препятствия: линии деталей и уже стоящие выноски
-    const segs = [];
-    for (const it of sheet.items) {
-      if (it.type !== "el") continue;
-      for (const s of V.geomOf(it).shapes) {
-        if (s.pts) for (let i = 1; i < s.pts.length; i++) segs.push([s.pts[i - 1], s.pts[i]]);
-      }
-    }
-    const boxes = [], lines = [];
-    for (const it of sheet.items) {
-      if (it.type !== "el") continue;
-      for (const s of V.geomOf(it).shapes) if (s.t === "text") { const w = V.textW(s.text, s.size); const x0 = s.anchor === "middle" ? s.at[0] - w / 2 : s.anchor === "end" ? s.at[0] - w : s.at[0]; boxes.push([x0, s.at[1] - s.size, w, s.size + 1]); }
-    }
-    for (const it of sheet.items) if (it.type === "leader") { const g = V.leaderGeom(it); boxes.push(g.box); g.lines.forEach((l) => lines.push(l)); }
-    const [W, H] = V.sheetSize(sheet), fr = V.FRAME;
-    const out = [];
-    for (const g of groups) {
-      const targets = g.els.map((el) => ({ id: el.id, t: 0.5 }));
-      const pts = targets.map(V.targetPoint);
-      const c = [pts.reduce((s, p) => s + p[0], 0) / pts.length, pts.reduce((s, p) => s + p[1], 0) / pts.length];
-      const base = { id: V.uid(), type: "leader", targets, sx: 0, sy: 0, size: 5, text: "", text2: g.els.length > 1 ? g.els.length + "шт" : "", side: "auto" };
-      let best = null;
-      for (const r of [9, 13, 17, 22, 28, 35]) {
-        for (const [kx, ky] of [[1, -0.7], [-1, -0.7], [1, 0.7], [-1, 0.7], [0.35, -1], [-0.35, -1], [0.35, 1], [-0.35, 1]]) {
-          const ld = Object.assign({}, base, { sx: V.round(c[0] + kx * r, 0.5), sy: V.round(c[1] + ky * r, 0.5) });
-          const lg = V.leaderGeom(ld);
-          const b = lg.box;
-          let cost = r;
-          if (b[0] < fr.left + 1 || b[1] < fr.top + 1 || b[0] + b[2] > W - fr.right - 1 || b[1] + b[3] > H - fr.bottom - 1) cost += 1000;
-          for (const s of segs) if (segRect(s[0], s[1], b)) cost += 300;
-          for (const ob of boxes) if (boxHit(ob, b, 1)) cost += 400;
-          for (const l of lg.lines.slice(g.els.length ? lg.lines.length - pts.length : 0)) for (const ob of boxes) if (segRect(l[0], l[1], ob)) cost += 150;
-          for (const ln of lines) if (segRect(ln[0], ln[1], b)) cost += 150;
-          // лучи к деталям не должны резать собственные подписи
-          const own = lg.texts.map((t) => [t.at[0] - 0.3, t.at[1] - t.size, V.textW(t.text, t.size) + 0.6, t.size + 0.6]);
-          for (const l of lg.lines.slice(lg.lines.length - pts.length)) for (const ob of own) if (segRect(l[0], l[1], ob)) cost += 200;
-          if (!best || cost < best.cost) best = { cost, ld, lg };
-        }
-        if (best && best.cost < 100) break;
-      }
-      boxes.push(best.lg.box);
-      best.lg.lines.forEach((l) => lines.push(l));
-      out.push(best.ld);
-    }
-    return out;
+    const obs = obstacles(sheet);
+    return groups.map((g) => placeLeader(sheet, obs, {
+      id: V.uid(), type: "leader", targets: g.els.map((el) => ({ id: el.id, t: 0.5 })), sx: 0, sy: 0, size: 5, text: "", text2: g.els.length > 1 ? g.els.length + "шт" : "", side: "auto",
+    }));
+  };
+
+  // Одна выноска-веер к выбранным деталям (номер подставится автоматически)
+  V.leaderFor = function (sheet, els) {
+    const sp = V.spec();
+    const targets = els.filter((e) => e.type === "el").map((el) => ({ id: el.id, t: 0.5 }));
+    if (!targets.length) return null;
+    const nums = new Set(targets.map((t) => String(sp.byEl.get(t.id))));
+    const text2 = targets.length > 1 && nums.size === 1 ? targets.length + "шт" : "";
+    return placeLeader(sheet, obstacles(sheet), { id: V.uid(), type: "leader", targets, sx: 0, sy: 0, size: 5, text: "", text2, side: "auto" });
   };
 
   // геометрия выноски: полка, текст, линии к целям

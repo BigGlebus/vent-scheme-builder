@@ -131,7 +131,7 @@
   function renderPalette() {
     const q = $("#palSearch").value.trim().toLowerCase();
     const cats = {};
-    for (const t of Object.values(V.lib)) {
+    for (const t of V.visibleTemplates()) {
       if (q && !(t.name + " " + t.cat).toLowerCase().includes(q)) continue;
       (cats[t.cat || "Прочее"] = cats[t.cat || "Прочее"] || []).push(t);
     }
@@ -160,14 +160,45 @@
   // ---------- свойства ----------
   const field = (label, html) => `<div class="field"><label>${label}</label>${html}</div>`;
   const inp = (attrs) => `<input ${attrs}>`;
+  const isEl = (i) => i && i.type === "el";
+
+  // Подсчёт деталей: всего и по наименованиям
+  function countHtml(els, title) {
+    const c = V.countByName(els);
+    if (!c.all) return `<h4>${title}</h4><p class="note">Деталей для спецификации нет.</p>`;
+    return `<h4>${title}: ${c.all} шт</h4><ul class="cnt">${c.list.map(([n, k]) => `<li><span>${esc(n)}</span><b>${k}</b></li>`).join("")}</ul>`;
+  }
+
+  // Номер позиции у выбранных деталей (на выносках и в спецификации)
+  function posHtml(els) {
+    const sp = V.spec();
+    const withSpec = els.filter((e) => V.specOf(e) || V.manualPos(e));
+    if (!withSpec.length) return "";
+    const manual = [...new Set(withSpec.map(V.manualPos))];
+    const auto = [...new Set(withSpec.map((e) => sp.byEl.get(e.id)).filter((n) => n !== undefined))];
+    const val = manual.length === 1 ? manual[0] : "";
+    const ph = manual.length > 1 ? "разные" : `авто: ${auto.join(", ") || "—"}`;
+    const anyManual = withSpec.some((e) => V.manualPos(e));
+    return `<h4>Номер на выноске</h4>
+      ${field("Номер позиции", inp(`type="text" data-pos value="${esc(val)}" placeholder="${esc(ph)}" title="Пусто — номер ставится автоматически"`))}
+      <label class="chk"><input type="checkbox" id="posAll" checked> и всем таким же деталям схемы</label>
+      <div class="row"><button data-act="ldSel" title="Одна выноска-веер ко всем выделенным деталям">Выноска к ${els.length > 1 ? "выделенным" : "детали"}</button>${anyManual ? `<button data-act="posReset">Вернуть автономер</button>` : ""}</div>`;
+  }
+
   function renderProps() {
     const box = $("#props");
     const items = [...ui.sel].map(V.findItem).filter(Boolean);
     const sp = V.spec();
     if (!items.length) {
       const s = V.scheme, sh = V.sheet(), st = s.settings;
+      const allEls = s.sheets.flatMap((x) => x.items.filter(isEl));
+      const manualCnt = allEls.filter((e) => V.manualPos(e)).length;
       box.innerHTML = `<h3>Схема</h3>
         ${field("Название", inp(`type="text" data-set="title" value="${esc(s.title)}"`))}
+        <h4>Подсчёт деталей</h4>
+        <p class="note big">Во всей схеме: <b>${sp.count}</b> шт · на этом листе: <b>${V.specView(sh.id).count}</b> шт · позиций: <b>${sp.rows.length}</b></p>
+        ${countHtml(sh.items.filter(isEl), "На листе «" + esc(sh.name) + "»")}
+        ${manualCnt ? `<p class="note">Ручных номеров: ${manualCnt}. <button data-act="posResetAll">Сбросить все</button></p>` : ""}
         <h4>Для спецификации</h4>
         ${field("Сталь (тип)", inp(`type="text" data-set="steel" value="${esc(st.steel)}"`))}
         ${field("Сталь, мм", inp(`type="text" data-set="mm" value="${esc(st.mm)}"`))}
@@ -181,16 +212,18 @@
         <div class="row" style="margin-top:0"><button data-act="autoLd" title="Номера позиций ко всем деталям без выносок; одинаковые звенья подряд — одной выноской">Выноски ко всем деталям</button><button data-act="clearLd">Убрать номерные</button></div>
         <h4>Действия с листом</h4>
         <div class="row" style="margin-top:0"><button data-act="dupSheet">Копия листа</button>${s.sheets.length > 1 ? '<button class="danger" data-act="delSheet">Удалить лист</button>' : ""}</div>
-        <p class="note">Деталей на листе: ${sh.items.filter((i) => i.type === "el").length}, выносок: ${sh.items.filter((i) => i.type === "leader").length}. Позиций в спецификации: ${sp.rows.length}.</p>
         <p class="note">Клавиши: <span class="kbd">V</span> выбор, <span class="kbd">L</span> выноска, <span class="kbd">1–6</span> направление, <span class="kbd">R</span> поворот 15°, <span class="kbd">F</span> весь лист, <span class="kbd">Ctrl+Z</span> отмена.</p>`;
       return;
     }
     if (items.length > 1) {
-      const same = items.every((i) => i.type === "el" && i.tpl === items[0].tpl);
+      const els = items.filter(isEl);
+      const same = els.length === items.length && items.every((i) => i.tpl === items[0].tpl);
       let html = `<h3>Выделено: ${items.length}</h3>`;
+      html += countHtml(els, "Деталей");
+      html += posHtml(els);
       if (same) {
         const t = V.tpl(items[0].tpl);
-        html += `<p class="note">Все — «${esc(t.name)}». Изменение поля применится ко всем.</p>`;
+        html += `<h4>Параметры — все «${esc(t.name)}»</h4>`;
         html += (t.params || []).map((p) => field(esc(p.label), inp(`type="text" data-mparam="${esc(p.k)}" value="${esc(items.every((i) => i.params[p.k] === items[0].params[p.k]) ? items[0].params[p.k] ?? "" : "")}" placeholder="разные"`))).join("");
       }
       html += `<div class="row"><button data-act="mkTpl">Шаблон из выделенного</button><button data-act="dup">Дублировать</button><button class="danger" data-act="del">Удалить</button></div>`;
@@ -199,21 +232,25 @@
     }
     const it = items[0];
     if (it.type === "leader") {
+      const tg = (it.targets || []).map((t) => (t.id ? V.findItem(t.id) : null)).filter(isEl);
       box.innerHTML = `<h3>Выноска</h3>
-        ${field("Текст", inp(`type="text" data-lset="text" value="${esc(it.text || "")}" placeholder="авто: ${esc(V.leaderText(Object.assign({}, it, { text: "" })))}"`))}
+        ${tg.length ? posHtml(tg).replace(/Выноска к (выделенным|детали)/, "Ещё одна выноска") : ""}
+        <h4>Подпись</h4>
+        ${field("Свой текст", inp(`type="text" data-lset="text" value="${esc(it.text || "")}" placeholder="вместо номера: ${esc(V.leaderText(Object.assign({}, it, { text: "" })))}"`))}
         ${field("Вторая строка", inp(`type="text" data-lset="text2" value="${esc(it.text2 || "")}" placeholder="например, 10шт"`))}
         ${field("Высота текста", inp(`type="number" step="0.5" min="1.5" data-lset="size" value="${esc(it.size || 5)}"`))}
         ${field("Полка", `<select data-lset="side"><option value="auto">от деталей</option><option value="left"${it.side === "left" ? " selected" : ""}>влево</option><option value="right"${it.side === "right" ? " selected" : ""}>вправо</option></select>`)}
-        <p class="note">Целей: ${(it.targets || []).length}. Пустой текст — номер позиции подставится сам.</p>
+        <p class="note">Деталей у выноски: ${tg.length}. Номер позиции меняется в поле выше — он запишется в детали и в спецификацию. «Свой текст» — только надпись на этой выноске.</p>
         <div class="row"><button data-act="cnt">Вторая строка = «${(it.targets || []).length}шт»</button><button class="danger" data-act="del">Удалить</button></div>`;
       return;
     }
     const t = V.tpl(it.tpl);
     const num = sp.byEl.get(it.id);
     const presets = (k) => `<div class="presets">${V.PRESETS.map((p) => `<button data-${k}="${p.a}" title="Клавиша ${p.key}">${p.name}</button>`).join("")}</div>`;
-    box.innerHTML = `<h3>${esc(t.name)}${num ? `<span class="pos">поз. ${num}</span>` : ""}</h3>
+    box.innerHTML = `<h3>${esc(t.name)}${num !== undefined ? `<span class="pos">поз. ${esc(num)}</span>` : ""}</h3>
       ${(t.params || []).map((p) => field(esc(p.label), inp(`type="text" data-param="${esc(p.k)}" value="${esc(it.params[p.k] ?? "")}"`))).join("")}
       ${t.spec && t.spec.on ? `<label class="chk"><input type="checkbox" data-nospec${it.nospec ? " checked" : ""}> не включать в спецификацию</label>` : ""}
+      ${posHtml([it])}
       <h4>На схеме</h4>
       ${field("Направление, °", inp(`type="number" step="15" data-el="dir" value="${f3(it.dir)}"`))}
       ${presets("dir")}
@@ -226,12 +263,20 @@
   }
 
   // ---------- спецификация ----------
+  const specSheetId = () => (ui.specScope === "sheet" ? V.sheet().id : null);
   function renderSpec() {
-    const sp = V.spec();
+    const view = V.specView(specSheetId());
     const st = V.scheme.settings;
-    $("#specTitle").textContent = `Спецификация — ${sp.rows.length} поз., ${String(sp.total).replace(".", ",")} м²`;
+    const scopeName = ui.specScope === "sheet" ? `лист «${V.sheet().name}»` : "вся схема";
+    $("#specTitle").textContent = `Спецификация — ${view.rows.length} поз., ${view.count} дет., ${String(view.total).replace(".", ",")} м²`;
+    $("#specScope").value = ui.specScope || "";
     const n = (x) => (x === null || x === undefined ? "—" : String(x).replace(".", ","));
-    $("#specBody").innerHTML = sp.rows.length ? `<table class="st"><thead><tr><th>№</th><th>Наименование</th><th>Размеры</th><th>Длина, мм</th><th>Сталь</th><th>мм</th><th>Фланец</th><th>Кол-во</th><th>Площ. ед., м²</th><th>Общая, м²</th><th>Примечание</th></tr></thead><tbody>${sp.rows.map((r) => `<tr data-num="${r.num}"><td class="n">${r.num}</td><td>${esc(r.name)}</td><td>${esc(r.size)}</td><td class="n">${esc(r.len)}</td><td>${esc(st.steel)}</td><td>${esc(st.mm)}</td><td>${esc(st.flange)}</td><td class="n">${r.qty}</td><td class="n">${n(r.unit)}</td><td class="n">${n(r.total)}</td><td>${esc(r.note || "")}</td></tr>`).join("")}<tr class="tot"><td></td><td colspan="8">Итого</td><td class="n">${n(sp.total)}</td><td></td></tr></tbody></table>` : `<p class="empty" style="padding:8px 12px">Пока пусто — поставьте детали на лист.</p>`;
+    ui.specRowsView = view.rows;
+    if (!view.rows.length) { $("#specBody").innerHTML = `<p class="empty" style="padding:8px 12px">Пока пусто — поставьте детали на ${ui.specScope === "sheet" ? "этот лист" : "лист"}.</p>`; return; }
+    const els = ui.specScope === "sheet" ? V.sheet().items.filter(isEl) : V.scheme.sheets.flatMap((s) => s.items.filter(isEl));
+    const cnt = V.countByName(els);
+    $("#specBody").innerHTML = `<div class="chips"><span>${esc(scopeName)}: <b>${cnt.all} дет.</b></span>${cnt.list.map(([nm, k]) => `<span>${esc(nm)} <b>${k}</b></span>`).join("")}</div>
+      <table class="st"><thead><tr><th>№</th><th>Наименование</th><th>Размеры</th><th>Длина, мм</th><th>Сталь</th><th>мм</th><th>Фланец</th><th>Кол-во</th><th>Площ. ед., м²</th><th>Общая, м²</th><th>Примечание</th></tr></thead><tbody>${view.rows.map((r, i) => `<tr data-row="${i}"${r.dup ? ' class="dup"' : ""} title="Щелчок — выделить детали этой позиции"><td class="n">${esc(r.num)}${r.manual ? '<span class="hand" title="Номер задан вручную">✎</span>' : ""}</td><td>${esc(r.name)}</td><td>${esc(r.size)}</td><td class="n">${esc(r.len)}</td><td>${esc(st.steel)}</td><td>${esc(st.mm)}</td><td>${esc(st.flange)}</td><td class="n">${r.qty}</td><td class="n">${n(r.unit)}</td><td class="n">${n(r.total)}</td><td>${esc(r.note || "")}</td></tr>`).join("")}<tr class="tot"><td></td><td colspan="6">Итого</td><td class="n">${view.count}</td><td></td><td class="n">${n(view.total)}</td><td></td></tr></tbody></table>`;
   }
 
   function refreshAll() {
@@ -605,6 +650,25 @@
   window.addEventListener("keyup", (e) => { if (e.key === " ") { ui.space = false; svg.classList.remove("pan"); } });
 
   // ---------- панель свойств: правки ----------
+  // детали, к которым относится поле номера: выделенные или детали выбранной выноски
+  function posTargets() {
+    const items = [...ui.sel].map(V.findItem).filter(Boolean);
+    if (items.length === 1 && items[0].type === "leader") return (items[0].targets || []).map((t) => (t.id ? V.findItem(t.id) : null)).filter((x) => x && x.type === "el");
+    return items.filter((x) => x.type === "el");
+  }
+  // записать номер (пусто — автономер); «всем таким же» — и остальным деталям с той же строкой спецификации
+  function setPos(els, value, allSame) {
+    const val = String(value || "").trim();
+    const set = els.slice();
+    if (allSame) {
+      const keys = new Set(els.map((x) => (V.specOf(x) || {}).key).filter(Boolean));
+      for (const sh of V.scheme.sheets) for (const x of sh.items) if (x.type === "el" && !set.includes(x) && keys.has((V.specOf(x) || {}).key)) set.push(x);
+    }
+    if (!set.length) return;
+    V.edit(() => { for (const x of set) { if (val) x.pos = val; else delete x.pos; } });
+    V.io.toast(val ? `Номер ${val} — деталей: ${set.length}` : `Автономер — деталей: ${set.length}`);
+  }
+
   $("#props").addEventListener("change", (e) => {
     const el = e.target;
     const it = ui.sel.size === 1 ? V.findItem([...ui.sel][0]) : null;
@@ -622,6 +686,10 @@
         sh[k] = k === "frame" ? el.value === "1" : el.value;
       });
       if (el.dataset.sheetset === "orient") fit();
+      return;
+    }
+    if (el.dataset.pos !== undefined) {
+      setPos(posTargets(), el.value, $("#posAll") && $("#posAll").checked);
       return;
     }
     if (el.dataset.mparam) {
@@ -666,6 +734,20 @@
       });
     }
     if (act === "cnt" && it) V.edit(() => { it.text2 = it.targets.length + "шт"; });
+    if (act === "ldSel") {
+      const els = posTargets().filter((x) => V.sheet().items.includes(x));
+      const ld = V.leaderFor(V.sheet(), els);
+      if (!ld) { V.io.toast("Выделите детали на этом листе"); return; }
+      V.edit(() => V.sheet().items.push(ld));
+      ui.sel = new Set([ld.id]);
+      redraw(); renderProps();
+      V.io.toast("Выноска поставлена — её можно перетащить");
+    }
+    if (act === "posReset") setPos(posTargets(), "", $("#posAll") && $("#posAll").checked);
+    if (act === "posResetAll") {
+      if (!window.confirm("Сбросить все ручные номера позиций? Номера снова расставятся автоматически.")) return;
+      V.edit(() => { for (const sh of V.scheme.sheets) for (const x of sh.items) delete x.pos; });
+    }
     if (act === "autoLd") {
       const add = V.autoLeaders(V.sheet());
       if (!add.length) { V.io.toast("У всех деталей уже есть выноски"); return; }
@@ -730,13 +812,12 @@
   $("#specToggle").onclick = () => setSpecOpen($("#specPanel").classList.contains("collapsed"));
   if (V.store.get("vsb.specOpen") === "1") setSpecOpen(true);
   $("#specBody").addEventListener("click", (e) => {
-    const tr = e.target.closest("tr[data-num]");
-    if (!tr) return;
-    const n = +tr.dataset.num;
-    const sp = V.spec();
-    const ids = [...sp.byEl.entries()].filter(([, v]) => v === n).map(([k]) => k);
-    const onSheet = ids.filter((id) => V.sheet().items.some((i) => i.id === id));
-    if (!onSheet.length) {
+    const tr = e.target.closest("tr[data-row]");
+    if (!tr || !ui.specRowsView) return;
+    const row = ui.specRowsView[+tr.dataset.row];
+    if (!row) return;
+    const ids = row.ids || [];
+    if (!ids.some((id) => V.sheet().items.some((i) => i.id === id))) {
       const si = V.scheme.sheets.findIndex((sh) => sh.items.some((i) => ids.includes(i.id)));
       if (si >= 0) setSheet(si);
     }
@@ -744,6 +825,8 @@
     ui.sel = new Set(ids.filter((id) => V.sheet().items.some((i) => i.id === id)));
     redraw(); renderProps();
   });
+  ui.specScope = V.store.get("vsb.specScope") === "sheet" ? "sheet" : "";
+  $("#specScope").addEventListener("change", (e) => { ui.specScope = e.target.value; V.store.set("vsb.specScope", ui.specScope); renderSpec(); });
 
   $$(".tool").forEach((b) => (b.onclick = () => setTool(b.dataset.tool)));
   $("#palList").addEventListener("click", (e) => {
@@ -753,6 +836,32 @@
     else setTool("place", b.dataset.tpl);
   });
   $("#palSearch").addEventListener("input", renderPalette);
+  // меню шаблона по правой кнопке: изменить / удалить из палитры
+  const ctx = document.createElement("div");
+  ctx.className = "menu-list ctx";
+  ctx.hidden = true;
+  document.body.appendChild(ctx);
+  $("#palList").addEventListener("contextmenu", (e) => {
+    const b = e.target.closest("[data-tpl]");
+    if (!b) return;
+    e.preventDefault();
+    const t = V.tpl(b.dataset.tpl);
+    ctx.innerHTML = `<div class="ctx-title">${esc(t.name)}</div><button data-c="edit">Изменить шаблон…</button><button data-c="del" class="danger">Удалить из палитры</button>`;
+    ctx.dataset.id = t.id;
+    ctx.style.left = Math.min(e.clientX, window.innerWidth - 250) + "px";
+    ctx.style.top = Math.min(e.clientY, window.innerHeight - 130) + "px";
+    ctx.hidden = false;
+  });
+  ctx.addEventListener("click", (e) => {
+    const c = e.target.closest("[data-c]");
+    if (!c) return;
+    const id = ctx.dataset.id;
+    ctx.hidden = true;
+    if (c.dataset.c === "edit") V.tplEditor.open(id);
+    if (c.dataset.c === "del") V.tplEditor.confirmDelete(id);
+  });
+  document.addEventListener("click", (e) => { if (!ctx.contains(e.target)) ctx.hidden = true; });
+  window.addEventListener("keydown", (e) => { if (e.key === "Escape") ctx.hidden = true; }, true);
   $("#tabs").addEventListener("click", (e) => { const b = e.target.closest("[data-sheet]"); if (b) setSheet(+b.dataset.sheet); });
   $("#tabs").addEventListener("dblclick", (e) => {
     const b = e.target.closest("[data-sheet]");

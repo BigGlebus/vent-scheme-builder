@@ -167,9 +167,58 @@ const png = await page.evaluate(() => new Promise((res) => {
 }));
 ok(png > 1000, "PNG из листа строится");
 
+page.on("dialog", (d) => d.accept());
+
+// 1) удаление шаблона: правая кнопка в палитре → «Удалить из палитры»
+await page.click('[data-sheet="0"]');
+await page.keyboard.press("Escape");
+const transUsed = await page.evaluate(() => VSB.usage("trans"));
+await page.click('#palList [data-tpl="trans"]', { button: "right" });
+await page.click('.ctx [data-c="del"]');
+const delState = await page.evaluate(() => [!!document.querySelector('#palList [data-tpl="trans"]'), VSB.lib.trans.hidden, VSB.usage("trans")]);
+ok(!delState[0] && delState[1] && delState[2] === transUsed && transUsed > 0, `«Переход» убран из палитры, детали на схеме остались (${delState[2]} шт)`);
+await page.click("#bTpl");
+const hidList = await page.$$eval("#tlItems .tl-item.hid", (b) => b.map((x) => x.textContent));
+ok(hidList.some((t) => t.includes("Переход")), "в редакторе шаблонов он в разделе «Удалённые»");
+await page.click('#tlItems .tl-item.hid[data-id="trans"]');
+await page.click('[data-tact="restore"]');
+await page.click("#tlClose");
+ok(await page.evaluate(() => !!document.querySelector('#palList [data-tpl="trans"]')), "«Вернуть в палитру» — шаблон снова в палитре");
+
+// 2) номера: выделить два звена и задать номер 25 только им
+const pickIds = await page.evaluate(() => VSB.sheet().items.filter((i) => i.tpl === "duct" && i.params.size === "800x500").slice(0, 2).map((i) => i.id));
+await page.evaluate((ids) => { VSB.ui.sel = new Set(ids); VSB.editorApi.redraw(); VSB.editorApi.refreshAll(); }, pickIds);
+await page.waitForSelector("#props input[data-pos]");
+await page.$eval("#posAll", (c) => { c.checked = false; });
+await page.$eval("#props input[data-pos]", (el) => { el.value = "25"; el.dispatchEvent(new Event("change", { bubbles: true })); });
+const num25 = await page.evaluate((ids) => { const sp = VSB.spec(); const r = sp.rows.find((x) => x.num === 25); return [r && r.qty, ids.map((id) => sp.byEl.get(id))]; }, pickIds);
+ok(num25[0] === 2 && num25[1].every((n) => n === 25), "двум выделенным звеньям присвоен №25: " + JSON.stringify(num25));
+const oldLeaderTexts = await page.evaluate((ids) => VSB.sheet().items.filter((l) => l.type === "leader" && l.targets.some((t) => ids.includes(t.id))).map((l) => VSB.leaderText(l)), pickIds);
+ok(oldLeaderTexts.length > 0 && oldLeaderTexts.some((t) => t.includes("25")), "старые выноски этих звеньев показывают новый номер: " + oldLeaderTexts.join(" | "));
+await page.evaluate((ids) => { VSB.ui.sel = new Set(ids); VSB.editorApi.refreshAll(); }, pickIds);
+await page.click('#props [data-act="ldSel"]');
+const newLd = await page.evaluate(() => { const l = VSB.findItem([...VSB.ui.sel][0]); return l && l.type === "leader" ? [VSB.leaderText(l), l.text2, l.targets.length] : null; });
+ok(newLd && newLd[0] === "25" && newLd[1] === "2шт" && newLd[2] === 2, "«Выноска к выделенным»: " + JSON.stringify(newLd));
+// номер через выноску: выбрать выноску и вписать номер — меняются её детали
+await page.$eval("#props input[data-pos]", (el) => { el.value = "26"; el.dispatchEvent(new Event("change", { bubbles: true })); });
+const via = await page.evaluate((ids) => ids.map((id) => VSB.spec().byEl.get(id)), pickIds);
+ok(via.every((n) => n === 26), "номер, вписанный в выноске, записался в её детали: " + via.join(","));
+
+// 3) подсчёт деталей
+await page.keyboard.press("Escape");
+await page.keyboard.press("Escape");
+const counts = await page.evaluate(() => [VSB.spec().count, VSB.specView(VSB.sheet().id).count, document.querySelector("#props").textContent]);
+ok(counts[2].includes(`Во всей схеме: ${counts[0]}`) && counts[2].includes(`на этом листе: ${counts[1]}`), `подсчёт в панели: схема ${counts[0]}, лист ${counts[1]}`);
+await page.click("#specToggle");
+const titleAll = await page.$eval("#specTitle", (e) => e.textContent);
+await page.select("#specScope", "sheet");
+const titleSheet = await page.$eval("#specTitle", (e) => e.textContent);
+const chips = await page.$$eval("#specBody .chips span", (s) => s.length);
+ok(titleAll.includes(`${counts[0]} дет.`) && titleSheet.includes(`${counts[1]} дет.`) && chips > 2, `спецификация: «${titleAll}» → по листу «${titleSheet}», разбивка ${chips - 1} видов`);
+await page.select("#specScope", "");
+
 // пример: первый лист со спецификацией
 await page.click('[data-sheet="0"]');
-await page.click("#specToggle");
 await new Promise((r) => setTimeout(r, 200));
 await shot("04-demo");
 ok(errors.length === 0, "без ошибок в консоли" + (errors.length ? ": " + errors.join(" | ") : ""));

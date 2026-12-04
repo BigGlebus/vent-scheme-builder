@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Конструктор схем вентиляции</title>
-<meta name="version" content="0.1.0 от 2026-12-05">
+<meta name="version" content="0.2.0 от 2026-12-05">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 24 24%27%3E%3Crect width=%2724%27 height=%2724%27 rx=%275%27 fill=%27%230a84ff%27/%3E%3Cpath d=%27M4 17 L11 12.5 L11 6.5 L20 6.5%27 fill=%27none%27 stroke=%27white%27 stroke-width=%272.2%27/%3E%3C/svg%3E">
 <style>
 /* VOICE рабочий инструмент проектировщика: плотно, спокойно, без украшений
@@ -163,6 +163,27 @@ details.syntax code { font-family: Consolas, monospace; }
 }
 @media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
 
+/* шапка спецификации, подсчёт деталей, ручные номера, меню палитры */
+.spec-head { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 4px 12px; background: var(--soft); flex-wrap: wrap; }
+.spec-tg { border: 0; background: transparent; font-weight: 600; padding: 4px 2px; }
+.spec-tg:hover { background: transparent; color: var(--blue-d); }
+.chev { display: inline-block; transition: transform .15s; }
+.spec:not(.collapsed) .chev { transform: rotate(90deg); }
+.spec-actions { display: flex; align-items: center; gap: 14px; }
+.spec-actions select { min-height: 30px; padding: 2px 6px; }
+.chips { display: flex; flex-wrap: wrap; gap: 6px; padding: 8px 12px; border-bottom: 1px solid var(--line); font-size: 13px; }
+.chips span { background: var(--soft); border: 1px solid var(--line); border-radius: 12px; padding: 1px 9px; white-space: nowrap; }
+.chips span:first-child { background: #e8f2ff; border-color: #b9d8ff; color: var(--blue-d); }
+table.st tr.dup td:first-child { color: var(--warn); font-weight: 600; }
+.hand { margin-left: 3px; color: var(--blue-d); font-size: 12px; }
+ul.cnt { list-style: none; margin: 4px 0 8px; padding: 0; font-size: 13px; }
+ul.cnt li { display: flex; justify-content: space-between; gap: 8px; padding: 2px 0; border-bottom: 1px dotted var(--line); }
+ul.cnt b { font-variant-numeric: tabular-nums; }
+.note.big { font-size: 14px; color: var(--ink); }
+.ctx { position: fixed; z-index: 60; right: auto; min-width: 220px; width: max-content; }
+.ctx-title { font-size: 13px; color: var(--mute); padding: 4px 10px 6px; border-bottom: 1px solid var(--line); margin-bottom: 4px; }
+.tl-list .hid { opacity: .75; }
+
 </style>
 </head>
 <body>
@@ -228,7 +249,14 @@ details.syntax code { font-family: Consolas, monospace; }
   <aside class="props" id="props"></aside>
 
   <section class="spec collapsed" id="specPanel">
-    <button class="spec-head" id="specToggle" aria-expanded="false"><span id="specTitle">Спецификация</span><span class="spec-actions"><span class="link" id="specCopy" role="button" tabindex="0">Копировать в Excel</span><span class="link" id="specCsv" role="button" tabindex="0">CSV</span></span></button>
+    <div class="spec-head">
+      <button class="spec-tg" id="specToggle" aria-expanded="false"><span class="chev">▸</span> <span id="specTitle">Спецификация</span></button>
+      <span class="spec-actions">
+        <select id="specScope" aria-label="Что считать"><option value="">вся схема</option><option value="sheet">текущий лист</option></select>
+        <span class="link" id="specCopy" role="button" tabindex="0">Копировать в Excel</span>
+        <span class="link" id="specCsv" role="button" tabindex="0">CSV</span>
+      </span>
+    </div>
     <div class="spec-body" id="specBody"></div>
   </section>
 </div>
@@ -259,6 +287,9 @@ details.syntax code { font-family: Consolas, monospace; }
       <li><b>Отвод, тройник.</b> Первый щелчок ставит деталь, второй задаёт направление поворота или ответвления.</li>
       <li><b>Направление до щелчка:</b> клавиши 1–6 (→ ↗ ↑ ← ↙ ↓), R — повернуть на 15°, Shift — без привязки угла.</li>
       <li><b>Выноска.</b> Инструмент «Выноска»: щёлкните одну или несколько деталей (Shift — добавить), затем место полки. Номер позиции ставится сам и меняется вместе со спецификацией.</li>
+      <li><b>Свой номер позиции.</b> Выделите детали (Shift+щелчок или рамкой), справа впишите «Номер позиции». Галочка «и всем таким же деталям» даёт номер всем одинаковым деталям схемы. Номер появится на выносках и в спецификации, остальные позиции нумеруются сами, пропуская занятые. «Выноска к выделенным» ставит одну выноску-веер. Номер можно вписать и у выбранной выноски — он запишется в её детали.</li>
+      <li><b>Подсчёт деталей.</b> Справа, когда ничего не выделено: сколько деталей во всей схеме и на листе, по видам. У выделения — сколько выделено. Внизу в спецификации — переключатель «вся схема / текущий лист».</li>
+      <li><b>Удалить шаблон.</b> Правая кнопка по шаблону в палитре → «Удалить из палитры». Детали на схеме остаются. Вернуть: «Шаблоны» → «Удалённые» → «Вернуть в палитру».</li>
       <li><b>Правка.</b> Тащите деталь мышью, оранжевый квадрат на конце меняет длину и направление. Справа — сечение, длина, марка. Delete — удалить, Ctrl+C / Ctrl+V — копировать, Ctrl+D — дублировать, стрелки — сдвиг.</li>
       <li><b>Свои шаблоны.</b> Кнопка «Шаблоны»: правка и создание элементов, импорт и экспорт библиотеки для коллег. Можно выделить несколько деталей и нажать «Шаблон из выделенного».</li>
       <li><b>Сохранение.</b> Схема сохраняется в файл .json вместе с использованными шаблонами — его можно передать коллеге. Работа также автоматически сохраняется в браузере.</li>
@@ -725,25 +756,44 @@ var VSB = (typeof window !== "undefined" ? (window.VSB = window.VSB || {}) : (gl
   V.lib = {};
   V.userLib = [];
   V.prepTpl = (t) => { const c = V.clone(t); delete c._parsed; return c; };
+  // Удалённые шаблоны не показываются в палитре, но остаются в библиотеке:
+  // детали, уже стоящие на схемах, рисуются как прежде, а шаблон можно вернуть.
+  const LS_HIDDEN = "vsb.hidden.v1";
+  V.hidden = new Set();
   V.loadLibrary = function () {
     V.lib = {};
     for (const t of V.DEFAULT_TEMPLATES) V.lib[t.id] = Object.assign(V.prepTpl(t), { builtin: true });
     try { V.userLib = JSON.parse(store.get(LS_LIB) || "[]"); } catch (e) { V.userLib = []; }
     for (const t of V.userLib) V.lib[t.id] = Object.assign(V.prepTpl(t), { builtin: false, modified: !!V.DEFAULT_TEMPLATES.find((d) => d.id === t.id) });
+    try { V.hidden = new Set(JSON.parse(store.get(LS_HIDDEN) || "[]")); } catch (e) { V.hidden = new Set(); }
+    for (const id in V.lib) V.lib[id].hidden = V.hidden.has(id);
   };
-  V.saveLibrary = () => store.set(LS_LIB, JSON.stringify(V.userLib));
+  V.saveLibrary = () => { store.set(LS_LIB, JSON.stringify(V.userLib)); store.set(LS_HIDDEN, JSON.stringify([...V.hidden])); };
   V.putTemplate = function (t) {
     const c = V.prepTpl(t);
-    delete c.builtin; delete c.modified;
+    delete c.builtin; delete c.modified; delete c.hidden;
     V.userLib = V.userLib.filter((x) => x.id !== c.id).concat([c]);
+    V.hidden.delete(c.id);
     V.saveLibrary();
     V.loadLibrary();
   };
+  // вернуть стандартный вид изменённого встроенного шаблона
   V.removeTemplate = function (id) {
     V.userLib = V.userLib.filter((x) => x.id !== id);
     V.saveLibrary();
     V.loadLibrary();
   };
+  V.deleteTemplate = function (id) { V.hidden.add(id); V.saveLibrary(); V.loadLibrary(); };
+  V.restoreTemplate = function (id) { V.hidden.delete(id); V.saveLibrary(); V.loadLibrary(); };
+  // насовсем — только свои шаблоны (встроенные остаются в коде программы)
+  V.purgeTemplate = function (id) {
+    V.userLib = V.userLib.filter((x) => x.id !== id);
+    if (!V.DEFAULT_TEMPLATES.find((d) => d.id === id)) V.hidden.delete(id);
+    V.saveLibrary();
+    V.loadLibrary();
+  };
+  V.usage = (id) => (V.scheme ? V.scheme.sheets.reduce((s, sh) => s + sh.items.filter((i) => i.tpl === id).length, 0) : 0);
+  V.visibleTemplates = () => Object.values(V.lib).filter((t) => !t.hidden);
   V.MISSING = { id: "?", name: "Шаблон не найден", cat: "", dirs: 1, L: 6, params: [], spec: { on: false }, dsl: "line 0 ; L*u ink dash\ntext 0 \"?\" size=3" };
   V.tpl = (id) => V.lib[id] || V.MISSING;
 
@@ -906,27 +956,80 @@ var VSB = (typeof window !== "undefined" ? (window.VSB = window.VSB || {}) : (gl
     return order;
   };
 
+  // Ручной номер позиции детали (пусто — номер ставится автоматически)
+  V.manualPos = (el) => (el && el.pos !== undefined && el.pos !== null && String(el.pos).trim() !== "" ? String(el.pos).trim() : "");
+  const numVal = (n) => { const v = parseFloat(String(n).replace(",", ".")); return isFinite(v) ? v : Infinity; };
+
+  // Спецификация всей схемы: позиции, номера, количество по листам.
+  // Одинаковые детали — одна позиция. Ручной номер выделяет детали в свою позицию;
+  // остальные нумеруются по порядку обхода, пропуская занятые вручную номера.
   V.spec = function () {
     if (V._spec) return V._spec;
-    const rows = [], byKey = new Map(), byEl = new Map();
+    const sheetOf = new Map();
+    for (const sh of V.scheme.sheets) for (const it of sh.items) sheetOf.set(it.id, sh.id);
+    const rows = [], byKey = new Map(), byEl = new Map(), rowOf = new Map();
+    const loose = []; // детали вне спецификации, но с ручным номером (номер только на выноске)
     for (const el of V.traverse()) {
       const s = V.specOf(el);
-      if (!s) continue;
-      if (!byKey.has(s.key)) {
-        const row = { num: rows.length + 1, name: s.name, size: s.size, len: s.len, qty: 0, unit: s.area === null ? null : V.round2(s.area), note: "" };
+      const manual = V.manualPos(el);
+      if (!s) { if (manual) loose.push([el.id, manual]); continue; }
+      const key = s.key + "|#" + manual;
+      if (!byKey.has(key)) {
+        const row = { num: null, manual, name: s.name, size: s.size, len: s.len, qty: 0, bySheet: {}, unit: s.area === null ? null : V.round2(s.area), note: "", ids: [] };
         const t = V.tpl(el.tpl);
         if (t.spec && (t.spec.area === "tee" || t.id === "cross")) row.note = "см. эскиз";
         rows.push(row);
-        byKey.set(s.key, row);
+        byKey.set(key, row);
       }
-      const row = byKey.get(s.key);
+      const row = byKey.get(key);
       row.qty++;
-      byEl.set(el.id, row.num);
+      row.ids.push(el.id);
+      const sid = sheetOf.get(el.id);
+      row.bySheet[sid] = (row.bySheet[sid] || 0) + 1;
+      rowOf.set(el.id, row);
     }
-    for (const r of rows) r.total = r.unit === null ? null : V.round2(r.unit * r.qty);
+    const used = new Set(rows.filter((r) => r.manual).map((r) => r.manual).concat(loose.map((l) => l[1])));
+    let n = 1;
+    for (const r of rows) {
+      if (r.manual) { r.num = /^\d+$/.test(r.manual) ? +r.manual : r.manual; continue; }
+      while (used.has(String(n))) n++;
+      r.num = n++;
+    }
+    rows.forEach((r, i) => (r._i = i));
+    rows.sort((a, b) => numVal(a.num) - numVal(b.num) || String(a.num).localeCompare(String(b.num)) || a._i - b._i);
+    const seen = new Map();
+    for (const r of rows) { const k = String(r.num); seen.set(k, (seen.get(k) || 0) + 1); }
+    for (const r of rows) if (seen.get(String(r.num)) > 1) { r.dup = true; r.note = (r.note ? r.note + "; " : "") + "номер повторяется"; }
+    for (const r of rows) { r.total = r.unit === null ? null : V.round2(r.unit * r.qty); for (const id of r.ids) byEl.set(id, r.num); }
+    for (const [id, m] of loose) byEl.set(id, /^\d+$/.test(m) ? +m : m);
     const total = V.round2(rows.reduce((s, r) => s + (r.total || 0), 0));
-    V._spec = { rows, byEl, total };
+    const count = rows.reduce((s, r) => s + r.qty, 0);
+    V._spec = { rows, byEl, rowOf, total, count };
     return V._spec;
+  };
+
+  // Вид спецификации: вся схема или один лист (номера позиций — общие для схемы)
+  V.specView = function (sheetId) {
+    const sp = V.spec();
+    if (!sheetId) return { rows: sp.rows, total: sp.total, count: sp.count };
+    const rows = sp.rows.filter((r) => r.bySheet[sheetId]).map((r) => {
+      const qty = r.bySheet[sheetId];
+      return Object.assign({}, r, { qty, total: r.unit === null ? null : V.round2(r.unit * qty) });
+    });
+    return { rows, total: V.round2(rows.reduce((s, r) => s + (r.total || 0), 0)), count: rows.reduce((s, r) => s + r.qty, 0) };
+  };
+
+  // Подсчёт деталей по наименованию (без размеров): для сводки и выделения
+  V.countByName = function (els) {
+    const m = new Map();
+    let all = 0;
+    for (const el of els) {
+      const s = el && el.type === "el" ? V.specOf(el) : null;
+      if (!s) continue;
+      m.set(s.name, (m.get(s.name) || 0) + 1);
+      all++;
+    }
+    return { all, list: [...m.entries()].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0])) };
   };
 
   // ---------- выноски ----------
@@ -964,6 +1067,50 @@ var VSB = (typeof window !== "undefined" ? (window.VSB = window.VSB || {}) : (gl
   }
   const boxHit = (a, b, m) => !(a[0] + a[2] + m < b[0] || b[0] + b[2] + m < a[0] || a[1] + a[3] + m < b[1] || b[1] + b[3] + m < a[1]);
 
+  // Препятствия листа для расстановки выносок: линии деталей, тексты, уже стоящие выноски
+  function obstacles(sheet, skipIds) {
+    const segs = [], boxes = [], lines = [];
+    for (const it of sheet.items) {
+      if (it.type !== "el") continue;
+      for (const s of V.geomOf(it).shapes) {
+        if (s.pts) for (let i = 1; i < s.pts.length; i++) segs.push([s.pts[i - 1], s.pts[i]]);
+        if (s.t === "text") { const w = V.textW(s.text, s.size); const x0 = s.anchor === "middle" ? s.at[0] - w / 2 : s.anchor === "end" ? s.at[0] - w : s.at[0]; boxes.push([x0, s.at[1] - s.size, w, s.size + 1]); }
+      }
+    }
+    for (const it of sheet.items) if (it.type === "leader" && !(skipIds && skipIds.has(it.id))) { const g = V.leaderGeom(it); boxes.push(g.box); g.lines.forEach((l) => lines.push(l)); }
+    return { segs, boxes, lines };
+  }
+
+  // Подобрать место полки рядом с целями так, чтобы не задеть трассу, тексты и другие выноски
+  function placeLeader(sheet, obs, base) {
+    const pts = base.targets.map(V.targetPoint).filter(Boolean);
+    const c = pts.length ? [pts.reduce((s, p) => s + p[0], 0) / pts.length, pts.reduce((s, p) => s + p[1], 0) / pts.length] : [base.sx, base.sy];
+    const [W, H] = V.sheetSize(sheet), fr = V.FRAME;
+    let best = null;
+    for (const r of [9, 13, 17, 22, 28, 35]) {
+      for (const [kx, ky] of [[1, -0.7], [-1, -0.7], [1, 0.7], [-1, 0.7], [0.35, -1], [-0.35, -1], [0.35, 1], [-0.35, 1]]) {
+        const ld = Object.assign({}, base, { sx: V.round(c[0] + kx * r, 0.5), sy: V.round(c[1] + ky * r, 0.5) });
+        const lg = V.leaderGeom(ld);
+        const b = lg.box;
+        let cost = r;
+        if (b[0] < fr.left + 1 || b[1] < fr.top + 1 || b[0] + b[2] > W - fr.right - 1 || b[1] + b[3] > H - fr.bottom - 1) cost += 1000;
+        for (const s of obs.segs) if (segRect(s[0], s[1], b)) cost += 300;
+        for (const ob of obs.boxes) if (boxHit(ob, b, 1)) cost += 400;
+        const rays = lg.lines.slice(lg.lines.length - pts.length);
+        for (const l of rays) for (const ob of obs.boxes) if (segRect(l[0], l[1], ob)) cost += 150;
+        for (const ln of obs.lines) if (segRect(ln[0], ln[1], b)) cost += 150;
+        // лучи к деталям не должны резать собственные подписи
+        const own = lg.texts.map((t) => [t.at[0] - 0.3, t.at[1] - t.size, V.textW(t.text, t.size) + 0.6, t.size + 0.6]);
+        for (const l of rays) for (const ob of own) if (segRect(l[0], l[1], ob)) cost += 200;
+        if (!best || cost < best.cost) best = { cost, ld, lg };
+      }
+      if (best && best.cost < 100) break;
+    }
+    obs.boxes.push(best.lg.box);
+    best.lg.lines.forEach((l) => obs.lines.push(l));
+    return best.ld;
+  }
+
   // Выноски ко всем деталям листа без выносок: одинаковые звенья подряд — одной выноской-веером
   V.autoLeaders = function (sheet) {
     const sp = V.spec();
@@ -981,51 +1128,20 @@ var VSB = (typeof window !== "undefined" ? (window.VSB = window.VSB || {}) : (gl
       if (cur && cur.n === n && cur.last.dir === el.dir && touch(cur.last, el)) { cur.els.push(el); cur.last = el; }
       else { cur = { n, els: [el], last: el }; groups.push(cur); }
     }
-    // препятствия: линии деталей и уже стоящие выноски
-    const segs = [];
-    for (const it of sheet.items) {
-      if (it.type !== "el") continue;
-      for (const s of V.geomOf(it).shapes) {
-        if (s.pts) for (let i = 1; i < s.pts.length; i++) segs.push([s.pts[i - 1], s.pts[i]]);
-      }
-    }
-    const boxes = [], lines = [];
-    for (const it of sheet.items) {
-      if (it.type !== "el") continue;
-      for (const s of V.geomOf(it).shapes) if (s.t === "text") { const w = V.textW(s.text, s.size); const x0 = s.anchor === "middle" ? s.at[0] - w / 2 : s.anchor === "end" ? s.at[0] - w : s.at[0]; boxes.push([x0, s.at[1] - s.size, w, s.size + 1]); }
-    }
-    for (const it of sheet.items) if (it.type === "leader") { const g = V.leaderGeom(it); boxes.push(g.box); g.lines.forEach((l) => lines.push(l)); }
-    const [W, H] = V.sheetSize(sheet), fr = V.FRAME;
-    const out = [];
-    for (const g of groups) {
-      const targets = g.els.map((el) => ({ id: el.id, t: 0.5 }));
-      const pts = targets.map(V.targetPoint);
-      const c = [pts.reduce((s, p) => s + p[0], 0) / pts.length, pts.reduce((s, p) => s + p[1], 0) / pts.length];
-      const base = { id: V.uid(), type: "leader", targets, sx: 0, sy: 0, size: 5, text: "", text2: g.els.length > 1 ? g.els.length + "шт" : "", side: "auto" };
-      let best = null;
-      for (const r of [9, 13, 17, 22, 28, 35]) {
-        for (const [kx, ky] of [[1, -0.7], [-1, -0.7], [1, 0.7], [-1, 0.7], [0.35, -1], [-0.35, -1], [0.35, 1], [-0.35, 1]]) {
-          const ld = Object.assign({}, base, { sx: V.round(c[0] + kx * r, 0.5), sy: V.round(c[1] + ky * r, 0.5) });
-          const lg = V.leaderGeom(ld);
-          const b = lg.box;
-          let cost = r;
-          if (b[0] < fr.left + 1 || b[1] < fr.top + 1 || b[0] + b[2] > W - fr.right - 1 || b[1] + b[3] > H - fr.bottom - 1) cost += 1000;
-          for (const s of segs) if (segRect(s[0], s[1], b)) cost += 300;
-          for (const ob of boxes) if (boxHit(ob, b, 1)) cost += 400;
-          for (const l of lg.lines.slice(g.els.length ? lg.lines.length - pts.length : 0)) for (const ob of boxes) if (segRect(l[0], l[1], ob)) cost += 150;
-          for (const ln of lines) if (segRect(ln[0], ln[1], b)) cost += 150;
-          // лучи к деталям не должны резать собственные подписи
-          const own = lg.texts.map((t) => [t.at[0] - 0.3, t.at[1] - t.size, V.textW(t.text, t.size) + 0.6, t.size + 0.6]);
-          for (const l of lg.lines.slice(lg.lines.length - pts.length)) for (const ob of own) if (segRect(l[0], l[1], ob)) cost += 200;
-          if (!best || cost < best.cost) best = { cost, ld, lg };
-        }
-        if (best && best.cost < 100) break;
-      }
-      boxes.push(best.lg.box);
-      best.lg.lines.forEach((l) => lines.push(l));
-      out.push(best.ld);
-    }
-    return out;
+    const obs = obstacles(sheet);
+    return groups.map((g) => placeLeader(sheet, obs, {
+      id: V.uid(), type: "leader", targets: g.els.map((el) => ({ id: el.id, t: 0.5 })), sx: 0, sy: 0, size: 5, text: "", text2: g.els.length > 1 ? g.els.length + "шт" : "", side: "auto",
+    }));
+  };
+
+  // Одна выноска-веер к выбранным деталям (номер подставится автоматически)
+  V.leaderFor = function (sheet, els) {
+    const sp = V.spec();
+    const targets = els.filter((e) => e.type === "el").map((el) => ({ id: el.id, t: 0.5 }));
+    if (!targets.length) return null;
+    const nums = new Set(targets.map((t) => String(sp.byEl.get(t.id))));
+    const text2 = targets.length > 1 && nums.size === 1 ? targets.length + "шт" : "";
+    return placeLeader(sheet, obstacles(sheet), { id: V.uid(), type: "leader", targets, sx: 0, sy: 0, size: 5, text: "", text2, side: "auto" });
   };
 
   // геометрия выноски: полка, текст, линии к целям
@@ -1538,17 +1654,18 @@ var VSB = (typeof window !== "undefined" ? (window.VSB = window.VSB || {}) : (gl
   // ---------- спецификация ----------
   io.specRows = function () {
     const st = V.scheme.settings || {};
-    const sp = V.spec();
+    const sheetOnly = V.ui && V.ui.specScope === "sheet";
+    const sp = V.specView(sheetOnly ? V.sheet().id : null);
     const num = (x) => (x === null || x === undefined ? "" : String(x).replace(".", ","));
     const head = ["Номер детали", "Наименование", "Размеры", "Длина, мм", "Сталь (тип)", "Сталь, мм", "Тип фланца", "Кол-во, шт", "Площадь ед., м²", "Общая площадь, м²", "Примечания"];
     const rows = sp.rows.map((r) => [r.num, r.name, r.size, r.len, st.steel || "", st.mm || "", st.flange || "", r.qty, num(r.unit), num(r.total), r.note || ""]);
-    rows.push(["", "", "", "", "", "", "", "", "Итого", num(sp.total), ""]);
-    return { head, rows };
+    rows.push(["", "Итого", "", "", "", "", "", sp.count, "", num(sp.total), ""]);
+    return { head, rows, scope: sheetOnly ? "лист «" + V.sheet().name + "»" : "вся схема" };
   };
   io.specCsv = function () {
-    const { head, rows } = io.specRows();
+    const { head, rows, scope } = io.specRows();
     const q = (v) => { const s = String(v); return /[;"\n]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s; };
-    const title = [V.scheme.title];
+    const title = [V.scheme.title + " — " + scope];
     const text = "﻿" + [title, head].concat(rows).map((r) => r.map(q).join(";")).join("\r\n");
     io.saveFile(safeName(V.scheme.title) + " — спецификация.csv", text, "text/csv", "csv");
   };
@@ -1583,7 +1700,10 @@ var VSB = (typeof window !== "undefined" ? (window.VSB = window.VSB || {}) : (gl
         for (const t of list) {
           if (!t || !t.id || typeof t.dsl !== "string") continue;
           const cur = V.lib[t.id];
-          if (cur && cur.dsl === t.dsl && JSON.stringify(cur.params) === JSON.stringify(t.params)) continue;
+          if (cur && cur.dsl === t.dsl && JSON.stringify(cur.params) === JSON.stringify(t.params)) {
+            if (cur.hidden) { V.restoreTemplate(t.id); n++; }
+            continue;
+          }
           V.putTemplate(t);
           n++;
         }
@@ -1619,8 +1739,25 @@ var VSB = (typeof window !== "undefined" ? (window.VSB = window.VSB || {}) : (gl
 
   function list() {
     const cats = {};
-    for (const t of Object.values(V.lib)) (cats[t.cat || "Прочее"] = cats[t.cat || "Прочее"] || []).push(t);
-    $("#tlItems").innerHTML = Object.keys(cats).sort().map((c) => `<div class="cat">${esc(c)}</div>` + cats[c].map((t) => `<button class="tl-item${st.cur && st.cur.id === t.id && !st.isNew ? " on" : ""}" data-id="${esc(t.id)}"><span>${esc(t.name)}</span>${!t.builtin ? `<small>${t.modified ? "изменён" : "свой"}</small>` : ""}</button>`).join("")).join("");
+    for (const t of V.visibleTemplates()) (cats[t.cat || "Прочее"] = cats[t.cat || "Прочее"] || []).push(t);
+    const item = (t, cls) => `<button class="tl-item${cls || ""}${st.cur && st.cur.id === t.id && !st.isNew ? " on" : ""}" data-id="${esc(t.id)}"><span>${esc(t.name)}</span>${!t.builtin ? `<small>${t.modified ? "изменён" : "свой"}</small>` : ""}</button>`;
+    const hidden = Object.values(V.lib).filter((t) => t.hidden);
+    $("#tlItems").innerHTML = Object.keys(cats).sort().map((c) => `<div class="cat">${esc(c)}</div>` + cats[c].map((t) => item(t)).join("")).join("")
+      + (hidden.length ? `<div class="cat">Удалённые (${hidden.length})</div>` + hidden.map((t) => item(t, " hid")).join("") : "");
+  }
+
+  // Удаление из палитры: детали на схемах остаются, шаблон можно вернуть из «Удалённых»
+  function confirmDelete(id) {
+    const t = V.lib[id];
+    if (!t) return false;
+    const n = V.usage(id);
+    const msg = `Удалить шаблон «${t.name}» из палитры?` + (n ? `\nНа текущей схеме таких деталей: ${n} — они останутся на месте.` : "") + "\nВернуть шаблон можно в «Шаблоны» → «Удалённые».";
+    if (!window.confirm(msg)) return false;
+    V.deleteTemplate(id);
+    afterLib();
+    if (dlg.open) { if (st.cur && st.cur.id === id) select(id); else list(); }
+    V.io.toast(`Шаблон «${t.name}» удалён из палитры`);
+    return true;
   }
 
   function form() {
@@ -1664,7 +1801,10 @@ var VSB = (typeof window !== "undefined" ? (window.VSB = window.VSB || {}) : (gl
       <div class="full row">
         <button class="accent" data-tact="save">Сохранить шаблон</button>
         <button data-tact="copy">Сделать копию</button>
-        ${lib && !lib.builtin ? `<button class="danger" data-tact="del">${lib.modified ? "Вернуть стандартный" : "Удалить шаблон"}</button>` : ""}
+        ${lib && !st.isNew ? (lib.hidden
+          ? `<button data-tact="restore">Вернуть в палитру</button>${!lib.builtin && !lib.modified ? `<button class="danger" data-tact="purge">Удалить насовсем</button>` : ""}`
+          : `<button class="danger" data-tact="del">Удалить шаблон</button>${lib.modified ? `<button data-tact="reset">Вернуть стандартный вид</button>` : ""}`) : ""}
+        ${lib && lib.hidden ? `<span class="note">Шаблон удалён из палитры.</span>` : ""}
         <span class="note" id="tlState"></span>
       </div>`;
     preview();
@@ -1772,18 +1912,23 @@ var VSB = (typeof window !== "undefined" ? (window.VSB = window.VSB || {}) : (gl
     if (a === "padd") { readForm(); st.cur.params.push({ k: "p" + (st.cur.params.length + 1), label: "Параметр", def: "" }); form(); }
     if (a === "save") save();
     if (a === "copy") { readForm(); newTpl(st.cur); }
-    if (a === "del") {
-      const lib = V.lib[st.cur.id];
-      const used = V.scheme.sheets.some((sh) => sh.items.some((i) => i.tpl === st.cur.id));
-      if (!window.confirm(lib.modified ? "Вернуть стандартный вариант шаблона?" : `Удалить шаблон «${lib.name}»?${used ? " Он есть на схеме — там останется заглушка «?»." : ""}`)) return;
-      const id = st.cur.id;
-      V.removeTemplate(id);
-      afterLib();
-      if (V.lib[id]) select(id); else { st.cur = null; list(); form(); }
+    const id = st.cur.id;
+    if (a === "del") confirmDelete(id);
+    if (a === "restore") { V.restoreTemplate(id); afterLib(); select(id); V.io.toast("Шаблон снова в палитре"); }
+    if (a === "reset") {
+      if (!window.confirm("Вернуть стандартный вид шаблона? Ваши изменения в нём пропадут.")) return;
+      V.removeTemplate(id); afterLib(); select(id);
+    }
+    if (a === "purge") {
+      const n = V.usage(id);
+      if (!window.confirm(`Удалить шаблон «${V.lib[id].name}» насовсем?` + (n ? `\nНа схеме ${n} таких деталей — без шаблона они станут заглушками «?». Схемы, сохранённые в файлы, хранят шаблон в себе.` : ""))) return;
+      V.purgeTemplate(id); afterLib();
+      st.cur = null; list(); form();
     }
   });
 
   V.tplEditor = {
+    confirmDelete,
     open(id) {
       dlg.showModal();
       if (id && V.lib[id]) select(id);
@@ -1965,7 +2110,7 @@ var VSB = (typeof window !== "undefined" ? (window.VSB = window.VSB || {}) : (gl
   function renderPalette() {
     const q = $("#palSearch").value.trim().toLowerCase();
     const cats = {};
-    for (const t of Object.values(V.lib)) {
+    for (const t of V.visibleTemplates()) {
       if (q && !(t.name + " " + t.cat).toLowerCase().includes(q)) continue;
       (cats[t.cat || "Прочее"] = cats[t.cat || "Прочее"] || []).push(t);
     }
@@ -1994,14 +2139,45 @@ var VSB = (typeof window !== "undefined" ? (window.VSB = window.VSB || {}) : (gl
   // ---------- свойства ----------
   const field = (label, html) => `<div class="field"><label>${label}</label>${html}</div>`;
   const inp = (attrs) => `<input ${attrs}>`;
+  const isEl = (i) => i && i.type === "el";
+
+  // Подсчёт деталей: всего и по наименованиям
+  function countHtml(els, title) {
+    const c = V.countByName(els);
+    if (!c.all) return `<h4>${title}</h4><p class="note">Деталей для спецификации нет.</p>`;
+    return `<h4>${title}: ${c.all} шт</h4><ul class="cnt">${c.list.map(([n, k]) => `<li><span>${esc(n)}</span><b>${k}</b></li>`).join("")}</ul>`;
+  }
+
+  // Номер позиции у выбранных деталей (на выносках и в спецификации)
+  function posHtml(els) {
+    const sp = V.spec();
+    const withSpec = els.filter((e) => V.specOf(e) || V.manualPos(e));
+    if (!withSpec.length) return "";
+    const manual = [...new Set(withSpec.map(V.manualPos))];
+    const auto = [...new Set(withSpec.map((e) => sp.byEl.get(e.id)).filter((n) => n !== undefined))];
+    const val = manual.length === 1 ? manual[0] : "";
+    const ph = manual.length > 1 ? "разные" : `авто: ${auto.join(", ") || "—"}`;
+    const anyManual = withSpec.some((e) => V.manualPos(e));
+    return `<h4>Номер на выноске</h4>
+      ${field("Номер позиции", inp(`type="text" data-pos value="${esc(val)}" placeholder="${esc(ph)}" title="Пусто — номер ставится автоматически"`))}
+      <label class="chk"><input type="checkbox" id="posAll" checked> и всем таким же деталям схемы</label>
+      <div class="row"><button data-act="ldSel" title="Одна выноска-веер ко всем выделенным деталям">Выноска к ${els.length > 1 ? "выделенным" : "детали"}</button>${anyManual ? `<button data-act="posReset">Вернуть автономер</button>` : ""}</div>`;
+  }
+
   function renderProps() {
     const box = $("#props");
     const items = [...ui.sel].map(V.findItem).filter(Boolean);
     const sp = V.spec();
     if (!items.length) {
       const s = V.scheme, sh = V.sheet(), st = s.settings;
+      const allEls = s.sheets.flatMap((x) => x.items.filter(isEl));
+      const manualCnt = allEls.filter((e) => V.manualPos(e)).length;
       box.innerHTML = `<h3>Схема</h3>
         ${field("Название", inp(`type="text" data-set="title" value="${esc(s.title)}"`))}
+        <h4>Подсчёт деталей</h4>
+        <p class="note big">Во всей схеме: <b>${sp.count}</b> шт · на этом листе: <b>${V.specView(sh.id).count}</b> шт · позиций: <b>${sp.rows.length}</b></p>
+        ${countHtml(sh.items.filter(isEl), "На листе «" + esc(sh.name) + "»")}
+        ${manualCnt ? `<p class="note">Ручных номеров: ${manualCnt}. <button data-act="posResetAll">Сбросить все</button></p>` : ""}
         <h4>Для спецификации</h4>
         ${field("Сталь (тип)", inp(`type="text" data-set="steel" value="${esc(st.steel)}"`))}
         ${field("Сталь, мм", inp(`type="text" data-set="mm" value="${esc(st.mm)}"`))}
@@ -2015,16 +2191,18 @@ var VSB = (typeof window !== "undefined" ? (window.VSB = window.VSB || {}) : (gl
         <div class="row" style="margin-top:0"><button data-act="autoLd" title="Номера позиций ко всем деталям без выносок; одинаковые звенья подряд — одной выноской">Выноски ко всем деталям</button><button data-act="clearLd">Убрать номерные</button></div>
         <h4>Действия с листом</h4>
         <div class="row" style="margin-top:0"><button data-act="dupSheet">Копия листа</button>${s.sheets.length > 1 ? '<button class="danger" data-act="delSheet">Удалить лист</button>' : ""}</div>
-        <p class="note">Деталей на листе: ${sh.items.filter((i) => i.type === "el").length}, выносок: ${sh.items.filter((i) => i.type === "leader").length}. Позиций в спецификации: ${sp.rows.length}.</p>
         <p class="note">Клавиши: <span class="kbd">V</span> выбор, <span class="kbd">L</span> выноска, <span class="kbd">1–6</span> направление, <span class="kbd">R</span> поворот 15°, <span class="kbd">F</span> весь лист, <span class="kbd">Ctrl+Z</span> отмена.</p>`;
       return;
     }
     if (items.length > 1) {
-      const same = items.every((i) => i.type === "el" && i.tpl === items[0].tpl);
+      const els = items.filter(isEl);
+      const same = els.length === items.length && items.every((i) => i.tpl === items[0].tpl);
       let html = `<h3>Выделено: ${items.length}</h3>`;
+      html += countHtml(els, "Деталей");
+      html += posHtml(els);
       if (same) {
         const t = V.tpl(items[0].tpl);
-        html += `<p class="note">Все — «${esc(t.name)}». Изменение поля применится ко всем.</p>`;
+        html += `<h4>Параметры — все «${esc(t.name)}»</h4>`;
         html += (t.params || []).map((p) => field(esc(p.label), inp(`type="text" data-mparam="${esc(p.k)}" value="${esc(items.every((i) => i.params[p.k] === items[0].params[p.k]) ? items[0].params[p.k] ?? "" : "")}" placeholder="разные"`))).join("");
       }
       html += `<div class="row"><button data-act="mkTpl">Шаблон из выделенного</button><button data-act="dup">Дублировать</button><button class="danger" data-act="del">Удалить</button></div>`;
@@ -2033,21 +2211,25 @@ var VSB = (typeof window !== "undefined" ? (window.VSB = window.VSB || {}) : (gl
     }
     const it = items[0];
     if (it.type === "leader") {
+      const tg = (it.targets || []).map((t) => (t.id ? V.findItem(t.id) : null)).filter(isEl);
       box.innerHTML = `<h3>Выноска</h3>
-        ${field("Текст", inp(`type="text" data-lset="text" value="${esc(it.text || "")}" placeholder="авто: ${esc(V.leaderText(Object.assign({}, it, { text: "" })))}"`))}
+        ${tg.length ? posHtml(tg).replace(/Выноска к (выделенным|детали)/, "Ещё одна выноска") : ""}
+        <h4>Подпись</h4>
+        ${field("Свой текст", inp(`type="text" data-lset="text" value="${esc(it.text || "")}" placeholder="вместо номера: ${esc(V.leaderText(Object.assign({}, it, { text: "" })))}"`))}
         ${field("Вторая строка", inp(`type="text" data-lset="text2" value="${esc(it.text2 || "")}" placeholder="например, 10шт"`))}
         ${field("Высота текста", inp(`type="number" step="0.5" min="1.5" data-lset="size" value="${esc(it.size || 5)}"`))}
         ${field("Полка", `<select data-lset="side"><option value="auto">от деталей</option><option value="left"${it.side === "left" ? " selected" : ""}>влево</option><option value="right"${it.side === "right" ? " selected" : ""}>вправо</option></select>`)}
-        <p class="note">Целей: ${(it.targets || []).length}. Пустой текст — номер позиции подставится сам.</p>
+        <p class="note">Деталей у выноски: ${tg.length}. Номер позиции меняется в поле выше — он запишется в детали и в спецификацию. «Свой текст» — только надпись на этой выноске.</p>
         <div class="row"><button data-act="cnt">Вторая строка = «${(it.targets || []).length}шт»</button><button class="danger" data-act="del">Удалить</button></div>`;
       return;
     }
     const t = V.tpl(it.tpl);
     const num = sp.byEl.get(it.id);
     const presets = (k) => `<div class="presets">${V.PRESETS.map((p) => `<button data-${k}="${p.a}" title="Клавиша ${p.key}">${p.name}</button>`).join("")}</div>`;
-    box.innerHTML = `<h3>${esc(t.name)}${num ? `<span class="pos">поз. ${num}</span>` : ""}</h3>
+    box.innerHTML = `<h3>${esc(t.name)}${num !== undefined ? `<span class="pos">поз. ${esc(num)}</span>` : ""}</h3>
       ${(t.params || []).map((p) => field(esc(p.label), inp(`type="text" data-param="${esc(p.k)}" value="${esc(it.params[p.k] ?? "")}"`))).join("")}
       ${t.spec && t.spec.on ? `<label class="chk"><input type="checkbox" data-nospec${it.nospec ? " checked" : ""}> не включать в спецификацию</label>` : ""}
+      ${posHtml([it])}
       <h4>На схеме</h4>
       ${field("Направление, °", inp(`type="number" step="15" data-el="dir" value="${f3(it.dir)}"`))}
       ${presets("dir")}
@@ -2060,12 +2242,20 @@ var VSB = (typeof window !== "undefined" ? (window.VSB = window.VSB || {}) : (gl
   }
 
   // ---------- спецификация ----------
+  const specSheetId = () => (ui.specScope === "sheet" ? V.sheet().id : null);
   function renderSpec() {
-    const sp = V.spec();
+    const view = V.specView(specSheetId());
     const st = V.scheme.settings;
-    $("#specTitle").textContent = `Спецификация — ${sp.rows.length} поз., ${String(sp.total).replace(".", ",")} м²`;
+    const scopeName = ui.specScope === "sheet" ? `лист «${V.sheet().name}»` : "вся схема";
+    $("#specTitle").textContent = `Спецификация — ${view.rows.length} поз., ${view.count} дет., ${String(view.total).replace(".", ",")} м²`;
+    $("#specScope").value = ui.specScope || "";
     const n = (x) => (x === null || x === undefined ? "—" : String(x).replace(".", ","));
-    $("#specBody").innerHTML = sp.rows.length ? `<table class="st"><thead><tr><th>№</th><th>Наименование</th><th>Размеры</th><th>Длина, мм</th><th>Сталь</th><th>мм</th><th>Фланец</th><th>Кол-во</th><th>Площ. ед., м²</th><th>Общая, м²</th><th>Примечание</th></tr></thead><tbody>${sp.rows.map((r) => `<tr data-num="${r.num}"><td class="n">${r.num}</td><td>${esc(r.name)}</td><td>${esc(r.size)}</td><td class="n">${esc(r.len)}</td><td>${esc(st.steel)}</td><td>${esc(st.mm)}</td><td>${esc(st.flange)}</td><td class="n">${r.qty}</td><td class="n">${n(r.unit)}</td><td class="n">${n(r.total)}</td><td>${esc(r.note || "")}</td></tr>`).join("")}<tr class="tot"><td></td><td colspan="8">Итого</td><td class="n">${n(sp.total)}</td><td></td></tr></tbody></table>` : `<p class="empty" style="padding:8px 12px">Пока пусто — поставьте детали на лист.</p>`;
+    ui.specRowsView = view.rows;
+    if (!view.rows.length) { $("#specBody").innerHTML = `<p class="empty" style="padding:8px 12px">Пока пусто — поставьте детали на ${ui.specScope === "sheet" ? "этот лист" : "лист"}.</p>`; return; }
+    const els = ui.specScope === "sheet" ? V.sheet().items.filter(isEl) : V.scheme.sheets.flatMap((s) => s.items.filter(isEl));
+    const cnt = V.countByName(els);
+    $("#specBody").innerHTML = `<div class="chips"><span>${esc(scopeName)}: <b>${cnt.all} дет.</b></span>${cnt.list.map(([nm, k]) => `<span>${esc(nm)} <b>${k}</b></span>`).join("")}</div>
+      <table class="st"><thead><tr><th>№</th><th>Наименование</th><th>Размеры</th><th>Длина, мм</th><th>Сталь</th><th>мм</th><th>Фланец</th><th>Кол-во</th><th>Площ. ед., м²</th><th>Общая, м²</th><th>Примечание</th></tr></thead><tbody>${view.rows.map((r, i) => `<tr data-row="${i}"${r.dup ? ' class="dup"' : ""} title="Щелчок — выделить детали этой позиции"><td class="n">${esc(r.num)}${r.manual ? '<span class="hand" title="Номер задан вручную">✎</span>' : ""}</td><td>${esc(r.name)}</td><td>${esc(r.size)}</td><td class="n">${esc(r.len)}</td><td>${esc(st.steel)}</td><td>${esc(st.mm)}</td><td>${esc(st.flange)}</td><td class="n">${r.qty}</td><td class="n">${n(r.unit)}</td><td class="n">${n(r.total)}</td><td>${esc(r.note || "")}</td></tr>`).join("")}<tr class="tot"><td></td><td colspan="6">Итого</td><td class="n">${view.count}</td><td></td><td class="n">${n(view.total)}</td><td></td></tr></tbody></table>`;
   }
 
   function refreshAll() {
@@ -2439,6 +2629,25 @@ var VSB = (typeof window !== "undefined" ? (window.VSB = window.VSB || {}) : (gl
   window.addEventListener("keyup", (e) => { if (e.key === " ") { ui.space = false; svg.classList.remove("pan"); } });
 
   // ---------- панель свойств: правки ----------
+  // детали, к которым относится поле номера: выделенные или детали выбранной выноски
+  function posTargets() {
+    const items = [...ui.sel].map(V.findItem).filter(Boolean);
+    if (items.length === 1 && items[0].type === "leader") return (items[0].targets || []).map((t) => (t.id ? V.findItem(t.id) : null)).filter((x) => x && x.type === "el");
+    return items.filter((x) => x.type === "el");
+  }
+  // записать номер (пусто — автономер); «всем таким же» — и остальным деталям с той же строкой спецификации
+  function setPos(els, value, allSame) {
+    const val = String(value || "").trim();
+    const set = els.slice();
+    if (allSame) {
+      const keys = new Set(els.map((x) => (V.specOf(x) || {}).key).filter(Boolean));
+      for (const sh of V.scheme.sheets) for (const x of sh.items) if (x.type === "el" && !set.includes(x) && keys.has((V.specOf(x) || {}).key)) set.push(x);
+    }
+    if (!set.length) return;
+    V.edit(() => { for (const x of set) { if (val) x.pos = val; else delete x.pos; } });
+    V.io.toast(val ? `Номер ${val} — деталей: ${set.length}` : `Автономер — деталей: ${set.length}`);
+  }
+
   $("#props").addEventListener("change", (e) => {
     const el = e.target;
     const it = ui.sel.size === 1 ? V.findItem([...ui.sel][0]) : null;
@@ -2456,6 +2665,10 @@ var VSB = (typeof window !== "undefined" ? (window.VSB = window.VSB || {}) : (gl
         sh[k] = k === "frame" ? el.value === "1" : el.value;
       });
       if (el.dataset.sheetset === "orient") fit();
+      return;
+    }
+    if (el.dataset.pos !== undefined) {
+      setPos(posTargets(), el.value, $("#posAll") && $("#posAll").checked);
       return;
     }
     if (el.dataset.mparam) {
@@ -2500,6 +2713,20 @@ var VSB = (typeof window !== "undefined" ? (window.VSB = window.VSB || {}) : (gl
       });
     }
     if (act === "cnt" && it) V.edit(() => { it.text2 = it.targets.length + "шт"; });
+    if (act === "ldSel") {
+      const els = posTargets().filter((x) => V.sheet().items.includes(x));
+      const ld = V.leaderFor(V.sheet(), els);
+      if (!ld) { V.io.toast("Выделите детали на этом листе"); return; }
+      V.edit(() => V.sheet().items.push(ld));
+      ui.sel = new Set([ld.id]);
+      redraw(); renderProps();
+      V.io.toast("Выноска поставлена — её можно перетащить");
+    }
+    if (act === "posReset") setPos(posTargets(), "", $("#posAll") && $("#posAll").checked);
+    if (act === "posResetAll") {
+      if (!window.confirm("Сбросить все ручные номера позиций? Номера снова расставятся автоматически.")) return;
+      V.edit(() => { for (const sh of V.scheme.sheets) for (const x of sh.items) delete x.pos; });
+    }
     if (act === "autoLd") {
       const add = V.autoLeaders(V.sheet());
       if (!add.length) { V.io.toast("У всех деталей уже есть выноски"); return; }
@@ -2564,13 +2791,12 @@ var VSB = (typeof window !== "undefined" ? (window.VSB = window.VSB || {}) : (gl
   $("#specToggle").onclick = () => setSpecOpen($("#specPanel").classList.contains("collapsed"));
   if (V.store.get("vsb.specOpen") === "1") setSpecOpen(true);
   $("#specBody").addEventListener("click", (e) => {
-    const tr = e.target.closest("tr[data-num]");
-    if (!tr) return;
-    const n = +tr.dataset.num;
-    const sp = V.spec();
-    const ids = [...sp.byEl.entries()].filter(([, v]) => v === n).map(([k]) => k);
-    const onSheet = ids.filter((id) => V.sheet().items.some((i) => i.id === id));
-    if (!onSheet.length) {
+    const tr = e.target.closest("tr[data-row]");
+    if (!tr || !ui.specRowsView) return;
+    const row = ui.specRowsView[+tr.dataset.row];
+    if (!row) return;
+    const ids = row.ids || [];
+    if (!ids.some((id) => V.sheet().items.some((i) => i.id === id))) {
       const si = V.scheme.sheets.findIndex((sh) => sh.items.some((i) => ids.includes(i.id)));
       if (si >= 0) setSheet(si);
     }
@@ -2578,6 +2804,8 @@ var VSB = (typeof window !== "undefined" ? (window.VSB = window.VSB || {}) : (gl
     ui.sel = new Set(ids.filter((id) => V.sheet().items.some((i) => i.id === id)));
     redraw(); renderProps();
   });
+  ui.specScope = V.store.get("vsb.specScope") === "sheet" ? "sheet" : "";
+  $("#specScope").addEventListener("change", (e) => { ui.specScope = e.target.value; V.store.set("vsb.specScope", ui.specScope); renderSpec(); });
 
   $$(".tool").forEach((b) => (b.onclick = () => setTool(b.dataset.tool)));
   $("#palList").addEventListener("click", (e) => {
@@ -2587,6 +2815,32 @@ var VSB = (typeof window !== "undefined" ? (window.VSB = window.VSB || {}) : (gl
     else setTool("place", b.dataset.tpl);
   });
   $("#palSearch").addEventListener("input", renderPalette);
+  // меню шаблона по правой кнопке: изменить / удалить из палитры
+  const ctx = document.createElement("div");
+  ctx.className = "menu-list ctx";
+  ctx.hidden = true;
+  document.body.appendChild(ctx);
+  $("#palList").addEventListener("contextmenu", (e) => {
+    const b = e.target.closest("[data-tpl]");
+    if (!b) return;
+    e.preventDefault();
+    const t = V.tpl(b.dataset.tpl);
+    ctx.innerHTML = `<div class="ctx-title">${esc(t.name)}</div><button data-c="edit">Изменить шаблон…</button><button data-c="del" class="danger">Удалить из палитры</button>`;
+    ctx.dataset.id = t.id;
+    ctx.style.left = Math.min(e.clientX, window.innerWidth - 250) + "px";
+    ctx.style.top = Math.min(e.clientY, window.innerHeight - 130) + "px";
+    ctx.hidden = false;
+  });
+  ctx.addEventListener("click", (e) => {
+    const c = e.target.closest("[data-c]");
+    if (!c) return;
+    const id = ctx.dataset.id;
+    ctx.hidden = true;
+    if (c.dataset.c === "edit") V.tplEditor.open(id);
+    if (c.dataset.c === "del") V.tplEditor.confirmDelete(id);
+  });
+  document.addEventListener("click", (e) => { if (!ctx.contains(e.target)) ctx.hidden = true; });
+  window.addEventListener("keydown", (e) => { if (e.key === "Escape") ctx.hidden = true; }, true);
   $("#tabs").addEventListener("click", (e) => { const b = e.target.closest("[data-sheet]"); if (b) setSheet(+b.dataset.sheet); });
   $("#tabs").addEventListener("dblclick", (e) => {
     const b = e.target.closest("[data-sheet]");

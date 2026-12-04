@@ -194,17 +194,18 @@
   // ---------- спецификация ----------
   io.specRows = function () {
     const st = V.scheme.settings || {};
-    const sp = V.spec();
+    const sheetOnly = V.ui && V.ui.specScope === "sheet";
+    const sp = V.specView(sheetOnly ? V.sheet().id : null);
     const num = (x) => (x === null || x === undefined ? "" : String(x).replace(".", ","));
     const head = ["Номер детали", "Наименование", "Размеры", "Длина, мм", "Сталь (тип)", "Сталь, мм", "Тип фланца", "Кол-во, шт", "Площадь ед., м²", "Общая площадь, м²", "Примечания"];
     const rows = sp.rows.map((r) => [r.num, r.name, r.size, r.len, st.steel || "", st.mm || "", st.flange || "", r.qty, num(r.unit), num(r.total), r.note || ""]);
-    rows.push(["", "", "", "", "", "", "", "", "Итого", num(sp.total), ""]);
-    return { head, rows };
+    rows.push(["", "Итого", "", "", "", "", "", sp.count, "", num(sp.total), ""]);
+    return { head, rows, scope: sheetOnly ? "лист «" + V.sheet().name + "»" : "вся схема" };
   };
   io.specCsv = function () {
-    const { head, rows } = io.specRows();
+    const { head, rows, scope } = io.specRows();
     const q = (v) => { const s = String(v); return /[;"\n]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s; };
-    const title = [V.scheme.title];
+    const title = [V.scheme.title + " — " + scope];
     const text = "﻿" + [title, head].concat(rows).map((r) => r.map(q).join(";")).join("\r\n");
     io.saveFile(safeName(V.scheme.title) + " — спецификация.csv", text, "text/csv", "csv");
   };
@@ -239,7 +240,10 @@
         for (const t of list) {
           if (!t || !t.id || typeof t.dsl !== "string") continue;
           const cur = V.lib[t.id];
-          if (cur && cur.dsl === t.dsl && JSON.stringify(cur.params) === JSON.stringify(t.params)) continue;
+          if (cur && cur.dsl === t.dsl && JSON.stringify(cur.params) === JSON.stringify(t.params)) {
+            if (cur.hidden) { V.restoreTemplate(t.id); n++; }
+            continue;
+          }
           V.putTemplate(t);
           n++;
         }

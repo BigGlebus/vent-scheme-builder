@@ -19,8 +19,25 @@
 
   function list() {
     const cats = {};
-    for (const t of Object.values(V.lib)) (cats[t.cat || "Прочее"] = cats[t.cat || "Прочее"] || []).push(t);
-    $("#tlItems").innerHTML = Object.keys(cats).sort().map((c) => `<div class="cat">${esc(c)}</div>` + cats[c].map((t) => `<button class="tl-item${st.cur && st.cur.id === t.id && !st.isNew ? " on" : ""}" data-id="${esc(t.id)}"><span>${esc(t.name)}</span>${!t.builtin ? `<small>${t.modified ? "изменён" : "свой"}</small>` : ""}</button>`).join("")).join("");
+    for (const t of V.visibleTemplates()) (cats[t.cat || "Прочее"] = cats[t.cat || "Прочее"] || []).push(t);
+    const item = (t, cls) => `<button class="tl-item${cls || ""}${st.cur && st.cur.id === t.id && !st.isNew ? " on" : ""}" data-id="${esc(t.id)}"><span>${esc(t.name)}</span>${!t.builtin ? `<small>${t.modified ? "изменён" : "свой"}</small>` : ""}</button>`;
+    const hidden = Object.values(V.lib).filter((t) => t.hidden);
+    $("#tlItems").innerHTML = Object.keys(cats).sort().map((c) => `<div class="cat">${esc(c)}</div>` + cats[c].map((t) => item(t)).join("")).join("")
+      + (hidden.length ? `<div class="cat">Удалённые (${hidden.length})</div>` + hidden.map((t) => item(t, " hid")).join("") : "");
+  }
+
+  // Удаление из палитры: детали на схемах остаются, шаблон можно вернуть из «Удалённых»
+  function confirmDelete(id) {
+    const t = V.lib[id];
+    if (!t) return false;
+    const n = V.usage(id);
+    const msg = `Удалить шаблон «${t.name}» из палитры?` + (n ? `\nНа текущей схеме таких деталей: ${n} — они останутся на месте.` : "") + "\nВернуть шаблон можно в «Шаблоны» → «Удалённые».";
+    if (!window.confirm(msg)) return false;
+    V.deleteTemplate(id);
+    afterLib();
+    if (dlg.open) { if (st.cur && st.cur.id === id) select(id); else list(); }
+    V.io.toast(`Шаблон «${t.name}» удалён из палитры`);
+    return true;
   }
 
   function form() {
@@ -64,7 +81,10 @@
       <div class="full row">
         <button class="accent" data-tact="save">Сохранить шаблон</button>
         <button data-tact="copy">Сделать копию</button>
-        ${lib && !lib.builtin ? `<button class="danger" data-tact="del">${lib.modified ? "Вернуть стандартный" : "Удалить шаблон"}</button>` : ""}
+        ${lib && !st.isNew ? (lib.hidden
+          ? `<button data-tact="restore">Вернуть в палитру</button>${!lib.builtin && !lib.modified ? `<button class="danger" data-tact="purge">Удалить насовсем</button>` : ""}`
+          : `<button class="danger" data-tact="del">Удалить шаблон</button>${lib.modified ? `<button data-tact="reset">Вернуть стандартный вид</button>` : ""}`) : ""}
+        ${lib && lib.hidden ? `<span class="note">Шаблон удалён из палитры.</span>` : ""}
         <span class="note" id="tlState"></span>
       </div>`;
     preview();
@@ -172,18 +192,23 @@
     if (a === "padd") { readForm(); st.cur.params.push({ k: "p" + (st.cur.params.length + 1), label: "Параметр", def: "" }); form(); }
     if (a === "save") save();
     if (a === "copy") { readForm(); newTpl(st.cur); }
-    if (a === "del") {
-      const lib = V.lib[st.cur.id];
-      const used = V.scheme.sheets.some((sh) => sh.items.some((i) => i.tpl === st.cur.id));
-      if (!window.confirm(lib.modified ? "Вернуть стандартный вариант шаблона?" : `Удалить шаблон «${lib.name}»?${used ? " Он есть на схеме — там останется заглушка «?»." : ""}`)) return;
-      const id = st.cur.id;
-      V.removeTemplate(id);
-      afterLib();
-      if (V.lib[id]) select(id); else { st.cur = null; list(); form(); }
+    const id = st.cur.id;
+    if (a === "del") confirmDelete(id);
+    if (a === "restore") { V.restoreTemplate(id); afterLib(); select(id); V.io.toast("Шаблон снова в палитре"); }
+    if (a === "reset") {
+      if (!window.confirm("Вернуть стандартный вид шаблона? Ваши изменения в нём пропадут.")) return;
+      V.removeTemplate(id); afterLib(); select(id);
+    }
+    if (a === "purge") {
+      const n = V.usage(id);
+      if (!window.confirm(`Удалить шаблон «${V.lib[id].name}» насовсем?` + (n ? `\nНа схеме ${n} таких деталей — без шаблона они станут заглушками «?». Схемы, сохранённые в файлы, хранят шаблон в себе.` : ""))) return;
+      V.purgeTemplate(id); afterLib();
+      st.cur = null; list(); form();
     }
   });
 
   V.tplEditor = {
+    confirmDelete,
     open(id) {
       dlg.showModal();
       if (id && V.lib[id]) select(id);
