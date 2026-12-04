@@ -7,6 +7,7 @@
   const f3 = (n) => Math.round(n * 1000) / 1000;
 
   const SYNTAX = `<details class="syntax"><summary>Язык описания геометрии</summary>
+<p class="hl"><b>Начало детали</b> — точка, которой деталь ставится на лист и пристыковывается к свободному концу трассы (красный крестик на эскизе). По умолчанию это точка <code>0</code>, от неё отсчитываются все остальные точки. Поменять начало: щёлкните серую точку на эскизе (вершину, середину стороны, порт) или впишите выражение в поле «Начало детали», например <code>2*v</code> или <code>(0 + 4*x)/2</code>. Порт <code>a</code> обычно ставят в начало, порт <code>b</code> — на другой конец.</p>
 <p>Каждая строка — одна фигура. Точки пишутся как сумма направлений с длинами, через «;».</p>
 <p><b>Направления:</b> <code>u</code> — вдоль элемента, <code>v</code> — ось засечки, <code>w</code> — второе направление (отвод, ответвление), <code>vw</code> — засечка второго направления, <code>x</code> — горизонталь, <code>y</code> — ось 30°, <code>z</code> — вверх. <b>Длины:</b> <code>L</code>, <code>L2</code> — длины на листе, <code>T</code> — длина засечки, числа в мм, а также числовые параметры по ключу.</p>
 <p><code>line 0 ; L*u duct</code> — линия трассы (синяя); <code>ink</code> — тонкая чёрная, <code>dash</code> — пунктир.<br>
@@ -73,9 +74,15 @@
       </div>
       <div class="full">
         <h4>Геометрия</h4>
-        <textarea data-f="dsl" spellcheck="false">${esc(t.dsl || "")}</textarea>
-        <div class="errs" id="tlErrs"></div>
+        <div class="origin-row">
+          <label for="tlOrigin"><b>Начало детали</b></label>
+          <input type="text" id="tlOrigin" data-f="origin" value="${esc(t.origin || "0")}" title="Точка, которой деталь ставится на лист и к свободному концу трассы">
+          <button data-tact="org0" title="Вернуть начало в точку 0">в точку 0</button>
+          <span class="note">Красный крестик — начало. Щёлкните серую точку на эскизе, чтобы перенести его туда.</span>
+        </div>
         <div class="tl-prev" id="tlPrev"></div>
+        <textarea data-f="dsl" spellcheck="false" style="margin-top:10px">${esc(t.dsl || "")}</textarea>
+        <div class="errs" id="tlErrs"></div>
         ${SYNTAX}
       </div>
       <div class="full row">
@@ -108,6 +115,25 @@
     for (const el of $("#tlForm").querySelectorAll("[data-p]")) t.params[+el.dataset.p][el.dataset.pk] = el.value;
     if (t.dirs !== 2) { delete t.L2; delete t.pivot; }
     if (t.dir === undefined) delete t.dir;
+    if (!t.origin || String(t.origin).trim() === "" || String(t.origin).trim() === "0") delete t.origin;
+  }
+
+  // Точки-кандидаты для начала детали: вершины, середины сторон, центры засечек и надписей, порты
+  function originCandidates(parsed) {
+    const out = [{ expr: "0", what: "точка 0" }];
+    for (const pr of parsed.prims) {
+      const pts = pr.pts || [];
+      pts.forEach((p, i) => out.push({ expr: p, what: pr.t === "tick" ? "засечка" : pr.t === "text" ? "надпись" : "вершина" }));
+      if (pr.t === "line" || pr.t === "poly") {
+        const n = pts.length;
+        for (let i = 1; i < n + (pr.t === "poly" ? 1 : 0); i++) {
+          const a = pts[i - 1], b = pts[i % n];
+          out.push({ expr: `(${a} + ${b})/2`, what: "середина стороны" });
+        }
+      }
+    }
+    for (const p of parsed.ports) out.push({ expr: p.at, what: "порт " + p.id });
+    return out;
   }
 
   function preview() {
@@ -118,6 +144,7 @@
     let x = 0;
     const parts = [];
     let y0 = Infinity, y1 = -Infinity;
+    const cands = originCandidates(parsed);
     for (const d of dirs) {
       const el = V.makeElFrom(t, 0, 0, d[0]);
       if (t.dirs === 2) el.dir2 = d[1];
@@ -125,7 +152,18 @@
       try { g = V.geometry(el, t, { pos: "1" }); } catch (e) { g = { shapes: [], ports: [] }; }
       const b = V.shapesBox(g.shapes.concat(g.ports.map((p) => ({ t: "circle", at: p.p, r: 1 })))) || [-2, -2, 2, 2];
       const dx = x - b[0];
-      parts.push(`<g transform="translate(${f3(dx)} 0)">${g.shapes.map((s) => V.shapeSvg(s)).join("")}${g.ports.map((p) => `<circle cx="${f3(p.p[0])}" cy="${f3(p.p[1])}" r="0.8" fill="#fff" stroke="#1e9e63" stroke-width="0.3"/><text x="${f3(p.p[0] + 1)}" y="${f3(p.p[1] - 1)}" font-size="2.4" fill="#1e9e63">${esc(p.id)}</text>`).join("")}<path d="M-1 0 H1 M0 -1 V1" stroke="#c0392b" stroke-width="0.25"/></g>`);
+      // серые точки: щелчок переносит начало детали сюда
+      const seen = new Set();
+      const dots = [];
+      for (const c of cands) {
+        let p;
+        try { p = V.localPoint(el, t, c.expr); } catch (e) { continue; }
+        const k = Math.round(p[0] * 20) + ":" + Math.round(p[1] * 20);
+        if (seen.has(k)) continue;
+        seen.add(k);
+        dots.push(`<circle class="cand" data-org="${esc(c.expr)}" cx="${f3(p[0])}" cy="${f3(p[1])}" r="0.75"><title>${esc(c.what)}: ${esc(c.expr)}</title></circle>`);
+      }
+      parts.push(`<g transform="translate(${f3(dx)} 0)">${g.shapes.map((s) => V.shapeSvg(s)).join("")}${g.ports.map((p) => `<circle cx="${f3(p.p[0])}" cy="${f3(p.p[1])}" r="0.8" fill="#fff" stroke="#1e9e63" stroke-width="0.3"/><text x="${f3(p.p[0] + 1)}" y="${f3(p.p[1] - 1)}" font-size="2.4" fill="#1e9e63">${esc(p.id)}</text>`).join("")}${dots.join("")}<path d="M-1.6 0 H1.6 M0 -1.6 V1.6" stroke="#c0392b" stroke-width="0.35" pointer-events="none"/><circle cx="0" cy="0" r="1.1" fill="none" stroke="#c0392b" stroke-width="0.25" pointer-events="none"/></g>`);
       x = dx + b[2] + 10;
       y0 = Math.min(y0, b[1]); y1 = Math.max(y1, b[3]);
     }
@@ -184,11 +222,20 @@
     $("#tlState").textContent = "Есть несохранённые изменения";
   });
   $("#tlForm").addEventListener("change", (e) => { if (e.target.dataset.f === "dirs") { readForm(); form(); } });
+  function setOrigin(expr) {
+    $("#tlOrigin").value = expr;
+    readForm();
+    preview();
+    $("#tlState").textContent = "Начало перенесено — сохраните шаблон";
+  }
   $("#tlForm").addEventListener("click", (e) => {
+    const c = e.target.closest && e.target.closest("[data-org]");
+    if (c && st.cur) { setOrigin(c.getAttribute("data-org")); return; }
     const b = e.target.closest("button");
     if (!b || !st.cur) return;
     if (b.dataset.pdel !== undefined) { readForm(); st.cur.params.splice(+b.dataset.pdel, 1); form(); return; }
     const a = b.dataset.tact;
+    if (a === "org0") { setOrigin("0"); return; }
     if (a === "padd") { readForm(); st.cur.params.push({ k: "p" + (st.cur.params.length + 1), label: "Параметр", def: "" }); form(); }
     if (a === "save") save();
     if (a === "copy") { readForm(); newTpl(st.cur); }

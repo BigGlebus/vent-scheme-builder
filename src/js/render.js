@@ -104,7 +104,7 @@
     } else {
       out.push(`<rect x="0" y="0" width="${W}" height="${H}" fill="#fff"/>`);
     }
-    if (sheet.frame) {
+    if (sheet.frameOn) {
       const fr = V.FRAME;
       out.push(`<rect x="${fr.left}" y="${fr.top}" width="${W - fr.left - fr.right}" height="${H - fr.top - fr.bottom}" fill="none" stroke="#000" stroke-width="0.3" pointer-events="none"/>`);
     }

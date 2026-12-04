@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Конструктор схем вентиляции</title>
-<meta name="version" content="0.2.0 от 2026-12-05">
+<meta name="version" content="0.3.0 от 2026-12-05">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 24 24%27%3E%3Crect width=%2724%27 height=%2724%27 rx=%275%27 fill=%27%230a84ff%27/%3E%3Cpath d=%27M4 17 L11 12.5 L11 6.5 L20 6.5%27 fill=%27none%27 stroke=%27white%27 stroke-width=%272.2%27/%3E%3C/svg%3E">
 <style>
 /* VOICE рабочий инструмент проектировщика: плотно, спокойно, без украшений
@@ -184,6 +184,16 @@ ul.cnt b { font-variant-numeric: tabular-nums; }
 .ctx-title { font-size: 13px; color: var(--mute); padding: 4px 10px 6px; border-bottom: 1px solid var(--line); margin-bottom: 4px; }
 .tl-list .hid { opacity: .75; }
 
+/* начало детали в редакторе шаблонов */
+.origin-row { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin: 8px 0; padding: 8px 10px; background: #fff4f2; border: 1px solid #f3c7bf; border-radius: 8px; }
+.origin-row input { width: 220px; font-family: Consolas, monospace; }
+.origin-row .note { margin: 0; }
+.tl-prev circle.cand { fill: #b9c0c8; stroke: #fff; stroke-width: 0.25; cursor: pointer; }
+.tl-prev circle.cand:hover { fill: #c0392b; }
+details.syntax p.hl { background: #fff4f2; border-left: 3px solid #c0392b; padding: 6px 8px; border-radius: 4px; }
+.miss { padding: 6px 12px; background: #fff7e6; border-bottom: 1px solid #f5d9a8; font-size: 13px; }
+.miss .link { margin-left: 8px; }
+
 </style>
 </head>
 <body>
@@ -252,6 +262,7 @@ ul.cnt b { font-variant-numeric: tabular-nums; }
     <div class="spec-head">
       <button class="spec-tg" id="specToggle" aria-expanded="false"><span class="chev">▸</span> <span id="specTitle">Спецификация</span></button>
       <span class="spec-actions">
+        <select id="specMode" aria-label="Режим расчёта" title="Стандартный — позиции и количество по выноскам (с учётом «Nшт»); Расширенный — все нарисованные детали, одинаковые объединяются"><option value="std">Стандартный</option><option value="ext">Расширенный</option></select>
         <select id="specScope" aria-label="Что считать"><option value="">вся схема</option><option value="sheet">текущий лист</option></select>
         <span class="link" id="specCopy" role="button" tabindex="0">Копировать в Excel</span>
         <span class="link" id="specCsv" role="button" tabindex="0">CSV</span>
@@ -287,6 +298,10 @@ ul.cnt b { font-variant-numeric: tabular-nums; }
       <li><b>Отвод, тройник.</b> Первый щелчок ставит деталь, второй задаёт направление поворота или ответвления.</li>
       <li><b>Направление до щелчка:</b> клавиши 1–6 (→ ↗ ↑ ← ↙ ↓), R — повернуть на 15°, Shift — без привязки угла.</li>
       <li><b>Выноска.</b> Инструмент «Выноска»: щёлкните одну или несколько деталей (Shift — добавить), затем место полки. Номер позиции ставится сам и меняется вместе со спецификацией.</li>
+      <li><b>Длина звена</b> берётся из шаблона: мышью задаётся только направление. Нужна другая длина или другое сечение — выделите деталь, поменяйте параметры справа и нажмите «Сохранить как шаблон…». Новый шаблон появится в палитре.</li>
+      <li><b>Начало детали</b> — точка, которой деталь ставится к свободному концу трассы. Задаётся в «Шаблоны»: красный крестик на эскизе, щёлкните серую точку, чтобы перенести начало туда.</li>
+      <li><b>Выноски одинаковым деталям.</b> С галочкой «и всем таким же деталям схемы» кнопка ставит каждой такой детали свою выноску с одним номером, как «5» в ДВ1а. Без галочки — одна выноска-веер к выделенным.</li>
+      <li><b>Спецификация: режим расчёта.</b> «Стандартный» (по умолчанию) — позиции и количество по выноскам; «Nшт» на выноске считается как N деталей, детали без выноски показываются отдельно. «Расширенный» — все нарисованные детали.</li>
       <li><b>Свой номер позиции.</b> Выделите детали (Shift+щелчок или рамкой), справа впишите «Номер позиции». Галочка «и всем таким же деталям» даёт номер всем одинаковым деталям схемы. Номер появится на выносках и в спецификации, остальные позиции нумеруются сами, пропуская занятые. «Выноска к выделенным» ставит одну выноску-веер. Номер можно вписать и у выбранной выноски — он запишется в её детали.</li>
       <li><b>Подсчёт деталей.</b> Справа, когда ничего не выделено: сколько деталей во всей схеме и на листе, по видам. У выделения — сколько выделено. Внизу в спецификации — переключатель «вся схема / текущий лист».</li>
       <li><b>Удалить шаблон.</b> Правая кнопка по шаблону в палитре → «Удалить из палитры». Детали на схеме остаются. Вернуть: «Шаблоны» → «Удалённые» → «Вернуть в палитру».</li>
@@ -516,16 +531,35 @@ var VSB = (typeof window !== "undefined" ? (window.VSB = window.VSB || {}) : (gl
       if (el.params && el.params[k] !== undefined) return el.params[k];
       const p = (tpl.params || []).find((q) => q.k === k);
       if (p) return p.def;
-      if (k === "L") return el.L;
+      if (k === "L") return V.lenOf(el, tpl);
       return "";
     });
+  };
+
+  // Длины на листе: у детали — из шаблона (своя длина бывает только у старых схем)
+  V.lenOf = (el, tpl) => (el.L !== undefined ? +el.L : +tpl.L || 0);
+  V.len2Of = (el, tpl) => (el.L2 !== undefined ? +el.L2 : +tpl.L2 || 0);
+
+  // Начало детали: точка шаблона, которой деталь ставится на лист и к свободному концу трассы.
+  // По умолчанию — точка 0; в шаблоне задаётся полем origin (любое выражение точки).
+  V.originVec = function (tpl, env) {
+    if (!tpl.origin || String(tpl.origin).trim() === "" || String(tpl.origin).trim() === "0") return [0, 0];
+    try { return V.point(tpl.origin, env); } catch (e) { return [0, 0]; }
+  };
+  // Точка шаблона (выражение) в координатах листа с учётом начала детали
+  V.localPoint = function (el, tpl, src) {
+    const env = V.envFor(el, tpl);
+    const org = V.originVec(tpl, env);
+    const p = V.point(src, env);
+    return [el.x + p[0] - org[0], el.y + p[1] - org[1]];
   };
 
   // Геометрия экземпляра в координатах листа
   V.geometry = function (el, tpl, extra) {
     const parsed = tpl._parsed || (tpl._parsed = V.parseDSL(tpl.dsl));
     const env = V.envFor(el, tpl);
-    const o = [el.x, el.y];
+    const org = V.originVec(tpl, env);
+    const o = [el.x - org[0], el.y - org[1]];
     const P = (src) => { const p = V.point(src, env); return [o[0] + p[0], o[1] + p[1]]; };
     const shapes = [];
     for (const pr of parsed.prims) {
@@ -577,6 +611,18 @@ var VSB = (typeof window !== "undefined" ? (window.VSB = window.VSB || {}) : (gl
     {
       id: "duct", name: "Звено воздуховода", cat: "Трасса", dirs: 1, L: 12, chain: true,
       params: [size(), { k: "len", label: "Длина, мм", def: "1250" }],
+      spec: { on: true, name: "Воздуховод", area: "duct", std: 1250 },
+      dsl: [
+        "line 0 ; L*u duct",
+        "tick 0",
+        "tick L*u",
+        "port a 0 -u",
+        "port b L*u u",
+      ].join("\n"),
+    },
+    {
+      id: "duct-short", name: "Звено св.фл. (короткое)", cat: "Трасса", dirs: 1, L: 7, chain: true,
+      params: [size(), { k: "len", label: "Длина, мм", def: "650" }],
       spec: { on: true, name: "Воздуховод", area: "duct", std: 1250 },
       dsl: [
         "line 0 ; L*u duct",
@@ -691,12 +737,15 @@ var VSB = (typeof window !== "undefined" ? (window.VSB = window.VSB || {}) : (gl
       ].join("\n"),
     },
     {
-      id: "damper", name: "Клапан (ромб)", cat: "Арматура", dirs: 1, L: 4,
+      id: "damper", name: "Клапан (ромб на трассе)", cat: "Арматура", dirs: 1, L: 4, chain: true,
       params: [{ k: "mark", label: "Марка", def: "Сигмавент-120-НЗ(КЛ)" }, size("700x300")],
       spec: { on: true, name: "{mark}", area: "none" },
       dsl: [
-        "poly 0 ; 4*x ; 4*x+4*y ; 4*y duct fill=black",
+        "# ромб стоит на трассе: вход посередине одной стороны, выход — посередине противоположной.",
+        "# Стороны идут вдоль трассы (u) и вдоль засечки (v): на трассе 30° — горизонталь и 30°, как в ДВ1а",
+        "poly -2*v ; 2*v ; L*u+2*v ; L*u-2*v duct fill=black",
         "port a 0 -u",
+        "port b L*u u",
       ].join("\n"),
     },
     {
@@ -802,7 +851,7 @@ var VSB = (typeof window !== "undefined" ? (window.VSB = window.VSB || {}) : (gl
     v: 1,
     title: "Новая схема",
     settings: { steel: "Оцинк.", mm: "0,8", flange: "шина 20", std: 1250 },
-    sheets: [{ id: V.uid(), name: "Лист 1", orient: "P", frame: true, items: [] }],
+    sheets: [{ id: V.uid(), name: "Лист 1", orient: "P", items: [] }],
     cur: 0,
   });
   V.scheme = null;
@@ -846,7 +895,8 @@ var VSB = (typeof window !== "undefined" ? (window.VSB = window.VSB || {}) : (gl
   V.setScheme = function (s, keepHistory) {
     V.scheme = s;
     if (!s.settings) s.settings = V.newScheme().settings;
-    for (const sh of s.sheets) { if (!sh.orient) sh.orient = "P"; if (sh.frame === undefined) sh.frame = true; }
+    // рамка листа по умолчанию выключена (frameOn); старый признак frame больше не используется
+    for (const sh of s.sheets) { if (!sh.orient) sh.orient = "P"; delete sh.frame; }
     if (!keepHistory) V.hist = { undo: [], redo: [] };
     V.changed({ history: true });
   };
@@ -857,8 +907,9 @@ var VSB = (typeof window !== "undefined" ? (window.VSB = window.VSB || {}) : (gl
   // ---------- элементы ----------
   V.makeEl = (tplId, x, y, dir, extra) => V.makeElFrom(V.tpl(tplId), x, y, dir, extra);
   V.makeElFrom = function (t, x, y, dir, extra) {
-    const el = { id: V.uid(), type: "el", tpl: t.id, x: V.round(x, 0.05), y: V.round(y, 0.05), dir: V.norm(dir === undefined ? (t.dir || 0) : dir), L: t.L, params: {} };
-    if (t.dirs === 2) { el.dir2 = V.norm(el.dir + 90); el.L2 = t.L2; }
+    // длина на листе не хранится в детали — берётся из шаблона (разные длины = разные шаблоны)
+    const el = { id: V.uid(), type: "el", tpl: t.id, x: V.round(x, 0.05), y: V.round(y, 0.05), dir: V.norm(dir === undefined ? (t.dir || 0) : dir), params: {} };
+    if (t.dirs === 2) el.dir2 = V.norm(el.dir + 90);
     for (const p of t.params || []) el.params[p.k] = p.def;
     return Object.assign(el, extra || {});
   };
@@ -1008,15 +1059,73 @@ var VSB = (typeof window !== "undefined" ? (window.VSB = window.VSB || {}) : (gl
     return V._spec;
   };
 
-  // Вид спецификации: вся схема или один лист (номера позиций — общие для схемы)
-  V.specView = function (sheetId) {
+  // Режим расчёта спецификации: std — стандартный (по выноскам), ext — расширенный (по нарисованным деталям)
+  V.SPEC_MODES = { std: "Стандартный — по выноскам", ext: "Расширенный — по деталям на схеме" };
+  V.specMode = () => (V.scheme && V.scheme.settings && V.scheme.settings.specMode === "ext" ? "ext" : "std");
+
+  // Стандартный расчёт: позиция = номер на выноске, количество = все детали этой выноски.
+  // «Nшт» во второй строке выноски — N деталей (часть может быть скрыта разрывом);
+  // без неё — детали, к которым ведёт выноска. Деталь под несколькими выносками считается один раз.
+  // Детали без номерной выноски в расчёт не входят — они возвращаются в missing.
+  V.specByLeaders = function (sheetId) {
     const sp = V.spec();
-    if (!sheetId) return { rows: sp.rows, total: sp.total, count: sp.count };
+    const rows = new Map();
+    const covered = new Set();
+    for (const sh of V.scheme.sheets) {
+      if (sheetId && sh.id !== sheetId) continue;
+      for (const ld of sh.items) {
+        if (ld.type !== "leader") continue;
+        // выноска со своей надписью («на кровлю», «от В1а») — не номерная; своё число в надписи — номер
+        const own = String(ld.text || "").trim();
+        if (own && !/^\d+$/.test(own)) continue;
+        const els = (ld.targets || []).filter((t) => t.id).map((t) => V.findItem(t.id)).filter((e) => e && e.type === "el" && sp.rowOf.has(e.id));
+        if (!els.length) continue;
+        const byNum = new Map();
+        for (const el of els) { const k = own || String(sp.byEl.get(el.id)); if (!byNum.has(k)) byNum.set(k, []); byNum.get(k).push(el); }
+        const m = /^(\d+)\s*шт/i.exec(String(ld.text2 || "").trim());
+        for (const [k, list] of byNum) {
+          const base = sp.rowOf.get(list[0].id);
+          if (!rows.has(k)) rows.set(k, Object.assign({}, base, { num: /^\d+$/.test(k) ? +k : k, qty: 0, declared: 0, ids: [], leaders: 0, set: new Set() }));
+          const r = rows.get(k);
+          r.leaders++;
+          if (m && byNum.size === 1) r.declared += +m[1];
+          else for (const el of list) r.set.add(el.id);
+          for (const el of list) { if (!r.ids.includes(el.id)) r.ids.push(el.id); covered.add(el.id); }
+        }
+      }
+    }
+    const out = [...rows.values()].map((r) => {
+      const qty = r.declared + r.set.size;
+      const row = Object.assign({}, r, { qty, total: r.unit === null ? null : V.round2(r.unit * qty) });
+      delete row.set;
+      return row;
+    });
+    out.sort((a, b) => numVal(a.num) - numVal(b.num) || String(a.num).localeCompare(String(b.num)));
+    const missing = [];
+    for (const sh of V.scheme.sheets) {
+      if (sheetId && sh.id !== sheetId) continue;
+      for (const el of sh.items) if (el.type === "el" && sp.rowOf.has(el.id) && !covered.has(el.id)) missing.push(el);
+    }
+    return { rows: out, total: V.round2(out.reduce((s, r) => s + (r.total || 0), 0)), count: out.reduce((s, r) => s + r.qty, 0), missing };
+  };
+
+  // Вид спецификации в текущем режиме: вся схема или один лист (номера позиций — общие для схемы)
+  V.specView = function (sheetId, mode) {
+    if ((mode || V.specMode()) === "std") return V.specByLeaders(sheetId);
+    const sp = V.spec();
+    if (!sheetId) return { rows: sp.rows, total: sp.total, count: sp.count, missing: [] };
     const rows = sp.rows.filter((r) => r.bySheet[sheetId]).map((r) => {
       const qty = r.bySheet[sheetId];
       return Object.assign({}, r, { qty, total: r.unit === null ? null : V.round2(r.unit * qty) });
     });
-    return { rows, total: V.round2(rows.reduce((s, r) => s + (r.total || 0), 0)), count: rows.reduce((s, r) => s + r.qty, 0) };
+    return { rows, total: V.round2(rows.reduce((s, r) => s + (r.total || 0), 0)), count: rows.reduce((s, r) => s + r.qty, 0), missing: [] };
+  };
+
+  // Сводка строк спецификации по наименованию (для строки «чипов» над таблицей)
+  V.rowsByName = function (rows) {
+    const m = new Map();
+    for (const r of rows) m.set(r.name, (m.get(r.name) || 0) + r.qty);
+    return [...m.entries()].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]));
   };
 
   // Подсчёт деталей по наименованию (без размеров): для сводки и выделения
@@ -1142,6 +1251,38 @@ var VSB = (typeof window !== "undefined" ? (window.VSB = window.VSB || {}) : (gl
     const nums = new Set(targets.map((t) => String(sp.byEl.get(t.id))));
     const text2 = targets.length > 1 && nums.size === 1 ? targets.length + "шт" : "";
     return placeLeader(sheet, obstacles(sheet), { id: V.uid(), type: "leader", targets, sx: 0, sy: 0, size: 5, text: "", text2, side: "auto" });
+  };
+
+  // Каждой детали — своя выноска (один и тот же номер у одинаковых деталей, как «5» в ДВ1а).
+  // Детали, у которых уже есть номерная выноска, пропускаются. Возвращает [{sheet, leader}].
+  V.leadersEach = function (els) {
+    const out = [];
+    for (const sh of V.scheme.sheets) {
+      const have = new Set();
+      for (const it of sh.items) if (it.type === "leader" && !it.text) for (const t of it.targets) if (t.id) have.add(t.id);
+      const mine = els.filter((e) => e.type === "el" && sh.items.includes(e) && !have.has(e.id));
+      if (!mine.length) continue;
+      const obs = obstacles(sh);
+      for (const el of mine) out.push({ sheet: sh, leader: placeLeader(sh, obs, { id: V.uid(), type: "leader", targets: [{ id: el.id, t: 0.5 }], sx: 0, sy: 0, size: 5, text: "", text2: "", side: "auto" }) });
+    }
+    return out;
+  };
+
+  // Деталь с её параметрами → новый шаблон (длина на листе — своя у шаблона)
+  V.templateFromEl = function (el, name, L) {
+    const base = V.tpl(el.tpl);
+    const t = V.prepTpl(base);
+    delete t.builtin; delete t.modified; delete t.hidden;
+    let id = base.id.replace(/-[a-z0-9]{4}$/, "") + "-" + V.uid().slice(0, 4);
+    while (V.lib[id]) id = base.id + "-" + V.uid().slice(0, 4);
+    t.id = id;
+    t.name = name || base.name;
+    t.params = (base.params || []).map((p) => Object.assign({}, p, { def: el.params && el.params[p.k] !== undefined ? el.params[p.k] : p.def }));
+    if (L !== undefined && L !== null && isFinite(+L) && +L > 0) t.L = +L;
+    else if (el.L !== undefined) t.L = +el.L;
+    if (el.L2 !== undefined) t.L2 = +el.L2;
+    V.putTemplate(t);
+    return id;
   };
 
   // геометрия выноски: полка, текст, линии к целям
@@ -1274,7 +1415,7 @@ var VSB = (typeof window !== "undefined" ? (window.VSB = window.VSB || {}) : (gl
     } else {
       out.push(`<rect x="0" y="0" width="${W}" height="${H}" fill="#fff"/>`);
     }
-    if (sheet.frame) {
+    if (sheet.frameOn) {
       const fr = V.FRAME;
       out.push(`<rect x="${fr.left}" y="${fr.top}" width="${W - fr.left - fr.right}" height="${H - fr.top - fr.bottom}" fill="none" stroke="#000" stroke-width="0.3" pointer-events="none"/>`);
     }
@@ -1374,54 +1515,47 @@ var VSB = (typeof window !== "undefined" ? (window.VSB = window.VSB || {}) : (gl
     sh.items.push(riser);
 
     const c = V.chain(sh, P0, 210);
-    const e2 = c.add("insert", { params: { mark: "Сигмавент-60-НО", size: "750x650", len: "250" } });
-    const e3 = c.add("trans", { params: { size: "1700x650", size2: "1400x400" } });
-    const e4 = c.add("insert", { params: { mark: "Гибкая вставка", size: "1400x400", len: "150" } });
-    const d1 = c.add("duct", { el: { L: 9 }, params: { size: "1400x400", len: "1250" } });
-    const at = d1.x, aty = d1.y;
-    const dmp = V.makeEl("damper", 0, 0, 0, { params: { mark: "Сигмавент-120-НЗ(КЛ)", size: "1400x400" } });
-    const mid = V.geomOf(d1).shapes[0].pts;
-    const cx = (mid[0][0] + mid[1][0]) / 2, cy = (mid[0][1] + mid[1][1]) / 2;
-    const half = V.vec(0).map((v, i) => 2 * v + 2 * V.vec(30)[i]);
-    dmp.x = V.round(cx - half[0], 0.05); dmp.y = V.round(cy - half[1], 0.05);
-    sh.items.push(dmp);
-    const d2 = c.add("duct", { params: { size: "1400x400", len: "1250" } });
-    const el7 = c.turn(250, { size: "1400x400", angle: "45" });
-    const d3 = c.add("duct", { el: { L: 11 }, params: { size: "1400x400", len: "1250" } });
-    c.add("duct", { el: { L: 11 }, params: { size: "1400x400", len: "1250" } });
+    c.add("insert", { params: { mark: "Сигмавент-60-НО", size: "750x650", len: "250" } });
+    c.add("trans", { params: { size: "1700x650", size2: "1400x400" } });
+    c.add("insert", { params: { mark: "Гибкая вставка", size: "1400x400", len: "150" } });
+    c.add("duct", { params: { size: "1400x400", len: "1250" } });
+    c.add("damper", { params: { mark: "Сигмавент-120-НЗ(КЛ)", size: "1400x400" } });
+    c.add("duct", { params: { size: "1400x400", len: "1250" } });
+    c.turn(250, { size: "1400x400", angle: "45" });
+    c.add("duct", { params: { size: "1400x400", len: "1250" } });
+    c.add("duct", { params: { size: "1400x400", len: "1250" } });
     c.turn(210, { size: "1400x400", angle: "45" });
     c.add("duct", { params: { size: "1400x400", len: "1250" } });
-    const el9 = c.turn(315, { size: "1400x400", angle: "90" });
-    const d5 = c.add("duct", { el: { L: 11 }, params: { size: "1400x400", len: "1250" } });
-    c.add("duct", { el: { L: 11 }, params: { size: "1400x400", len: "1250" } });
-    c.add("duct", { el: { L: 11 }, params: { size: "1400x400", len: "1250" } });
+    c.turn(315, { size: "1400x400", angle: "90" });
+    c.add("duct", { params: { size: "1400x400", len: "1250" } });
+    c.add("duct", { params: { size: "1400x400", len: "1250" } });
+    c.add("duct", { params: { size: "1400x400", len: "1250" } });
     c.turn(0, { size: "1400x400", angle: "45" });
-    const d6 = c.add("duct", { el: { L: 7 }, params: { size: "1400x400", len: "650" } });
-    const el11 = c.turn(210, { size: "1400x400", angle: "90" }, 3);
+    c.add("duct-short", { params: { size: "1400x400", len: "650" } });
+    c.turn(210, { size: "1400x400", angle: "90" });
     c.add("duct", { params: { size: "1400x400", len: "1250" } });
     c.add("duct", { params: { size: "1400x400", len: "1250" } });
-    const tee = c.add("tee", { el: { dir2: 180, L: 10, L2: 4 }, params: { size: "1400x400", size2: "700x400", len: "1250", len2: "150" } });
-    const tr2 = c.add("trans", { params: { size: "1400x400", size2: "800x500" } });
-    const d8 = c.add("duct", { el: { L: 12 }, params: { size: "800x500", len: "1250" } });
-    c.add("duct", { el: { L: 12 }, params: { size: "800x500", len: "1250" } });
-    const gap1 = c.add("gap", { el: { L: 12 }, params: { count: "" } });
-    const dLast = c.add("duct", { el: { L: 12 }, params: { size: "800x500", len: "1250" } });
-    const mk = V.makeEl("marker", c.at()[0] - 6, c.at()[1] + 7, 0, { params: { text: "б" } });
-    sh.items.push(mk);
+    const tee = c.add("tee", { el: { dir2: 180 }, params: { size: "1400x400", size2: "700x400", len: "1250", len2: "150" } });
+    c.add("trans", { params: { size: "1400x400", size2: "800x500" } });
+    c.add("duct", { params: { size: "800x500", len: "1250" } });
+    c.add("duct", { params: { size: "800x500", len: "1250" } });
+    c.add("gap", { params: { count: "" } });
+    c.add("duct", { params: { size: "800x500", len: "1250" } });
+    sh.items.push(V.makeEl("marker", c.at()[0] - 6, c.at()[1] + 7, 0, { params: { text: "б" } }));
 
     // ответвление тройника на запад
     const br = V.geomOf(tee).ports.find((p) => p.id === "c");
     const cb = V.chain(sh, br.p, br.dir);
-    const b1 = cb.add("duct", { el: { L: 12 }, params: { size: "700x400", len: "1250" } });
-    cb.add("duct", { el: { L: 12 }, params: { size: "700x400", len: "1250" } });
-    cb.add("gap", { el: { L: 14 } });
-    cb.add("duct", { el: { L: 12 }, params: { size: "700x400", len: "1250" } });
-    const b5 = cb.add("duct", { el: { L: 12 }, params: { size: "700x400", len: "1250" } });
-    const bend = cb.turn(30, { size: "700x400", angle: "90" });
-    const b6 = cb.add("duct", { el: { L: 12 }, params: { size: "700x300", len: "1250" } });
-    cb.add("duct", { el: { L: 12 }, params: { size: "700x300", len: "1250" } });
-    const b7 = cb.add("duct", { el: { L: 7 }, params: { size: "700x300", len: "500" } });
-    const dend = cb.add("damper-end", { params: { mark: "Сигмавент-120-НЗ(КЛ)", size: "700x300" } });
+    cb.add("duct", { params: { size: "700x400", len: "1250" } });
+    cb.add("duct", { params: { size: "700x400", len: "1250" } });
+    cb.add("gap", {});
+    cb.add("duct", { params: { size: "700x400", len: "1250" } });
+    cb.add("duct", { params: { size: "700x400", len: "1250" } });
+    cb.turn(30, { size: "700x400", angle: "90" });
+    cb.add("duct", { params: { size: "700x300", len: "1250" } });
+    cb.add("duct", { params: { size: "700x300", len: "1250" } });
+    cb.add("duct-short", { params: { size: "700x300", len: "500" } });
+    cb.add("damper-end", { params: { mark: "Сигмавент-120-НЗ(КЛ)", size: "700x300" } });
 
     // надписи и выноски: «на кровлю» вручную, номера позиций — автоматически
     leader(sh, riser, -16, -6, { targets: [{ id: riser.id, t: 1 }], text: "на кровлю", size: 4 });
@@ -1430,7 +1564,7 @@ var VSB = (typeof window !== "undefined" ? (window.VSB = window.VSB || {}) : (gl
     sh.items.push(V.makeEl("label", 22, 285, 0, { params: { text: "Размеры и марки — пример, проверьте по проекту", h: "2.5" } }));
 
     // Лист 2 — альбомный: продолжение «б»
-    const sh2 = { id: V.uid(), name: "ДВ1а — лист 2", orient: "L", frame: true, items: [] };
+    const sh2 = { id: V.uid(), name: "ДВ1а — лист 2", orient: "L", items: [] };
     s.sheets.push(sh2);
     sh2.items.push(V.makeEl("title", 148, 22, 0, { params: { text: "ДВ1а" } }));
     sh2.items.push(V.makeEl("marker", 262, 40, 0, { params: { text: "б" } }));
@@ -1442,10 +1576,10 @@ var VSB = (typeof window !== "undefined" ? (window.VSB = window.VSB || {}) : (gl
     const t2 = c2.add("trans", { params: { size: "800x500", size2: "700x400" } });
     const f2 = c2.turn(180, { size: "700x400", angle: "45" });
     const g1 = c2.add("duct", { params: { size: "700x400", len: "1250" } });
-    c2.add("gap", { el: { L: 14 }, params: { count: "" } });
+    c2.add("gap", { params: { count: "" } });
     c2.add("duct", { params: { size: "700x400", len: "1250" } });
     c2.add("duct", { params: { size: "700x400", len: "1250" } });
-    const g4 = c2.add("duct", { el: { L: 8 }, params: { size: "700x400", len: "750" } });
+    const g4 = c2.add("duct-short", { params: { size: "700x400", len: "750" } });
     const end2 = c2.add("damper-end", { params: { mark: "Сигмавент-120-НЗ(КЛ)", size: "700x400" } });
     V._spec = null;
     sh2.items.push(...V.autoLeaders(sh2));
@@ -1627,7 +1761,7 @@ var VSB = (typeof window !== "undefined" ? (window.VSB = window.VSB || {}) : (gl
         if (al) put(72, al, 11, s.at[0], 21, Y(s.at[1]), 31, 0);
       }
     };
-    if (sheet.frame) {
+    if (sheet.frameOn) {
       const f = V.FRAME;
       const r = [[f.left, f.top], [W - f.right, f.top], [W - f.right, H - f.bottom], [f.left, H - f.bottom], [f.left, f.top]];
       for (let i = 1; i < r.length; i++) line(r[i - 1], r[i], "RAMKA");
@@ -1727,6 +1861,7 @@ var VSB = (typeof window !== "undefined" ? (window.VSB = window.VSB || {}) : (gl
   const f3 = (n) => Math.round(n * 1000) / 1000;
 
   const SYNTAX = `<details class="syntax"><summary>Язык описания геометрии</summary>
+<p class="hl"><b>Начало детали</b> — точка, которой деталь ставится на лист и пристыковывается к свободному концу трассы (красный крестик на эскизе). По умолчанию это точка <code>0</code>, от неё отсчитываются все остальные точки. Поменять начало: щёлкните серую точку на эскизе (вершину, середину стороны, порт) или впишите выражение в поле «Начало детали», например <code>2*v</code> или <code>(0 + 4*x)/2</code>. Порт <code>a</code> обычно ставят в начало, порт <code>b</code> — на другой конец.</p>
 <p>Каждая строка — одна фигура. Точки пишутся как сумма направлений с длинами, через «;».</p>
 <p><b>Направления:</b> <code>u</code> — вдоль элемента, <code>v</code> — ось засечки, <code>w</code> — второе направление (отвод, ответвление), <code>vw</code> — засечка второго направления, <code>x</code> — горизонталь, <code>y</code> — ось 30°, <code>z</code> — вверх. <b>Длины:</b> <code>L</code>, <code>L2</code> — длины на листе, <code>T</code> — длина засечки, числа в мм, а также числовые параметры по ключу.</p>
 <p><code>line 0 ; L*u duct</code> — линия трассы (синяя); <code>ink</code> — тонкая чёрная, <code>dash</code> — пунктир.<br>
@@ -1793,9 +1928,15 @@ var VSB = (typeof window !== "undefined" ? (window.VSB = window.VSB || {}) : (gl
       </div>
       <div class="full">
         <h4>Геометрия</h4>
-        <textarea data-f="dsl" spellcheck="false">${esc(t.dsl || "")}</textarea>
-        <div class="errs" id="tlErrs"></div>
+        <div class="origin-row">
+          <label for="tlOrigin"><b>Начало детали</b></label>
+          <input type="text" id="tlOrigin" data-f="origin" value="${esc(t.origin || "0")}" title="Точка, которой деталь ставится на лист и к свободному концу трассы">
+          <button data-tact="org0" title="Вернуть начало в точку 0">в точку 0</button>
+          <span class="note">Красный крестик — начало. Щёлкните серую точку на эскизе, чтобы перенести его туда.</span>
+        </div>
         <div class="tl-prev" id="tlPrev"></div>
+        <textarea data-f="dsl" spellcheck="false" style="margin-top:10px">${esc(t.dsl || "")}</textarea>
+        <div class="errs" id="tlErrs"></div>
         ${SYNTAX}
       </div>
       <div class="full row">
@@ -1828,6 +1969,25 @@ var VSB = (typeof window !== "undefined" ? (window.VSB = window.VSB || {}) : (gl
     for (const el of $("#tlForm").querySelectorAll("[data-p]")) t.params[+el.dataset.p][el.dataset.pk] = el.value;
     if (t.dirs !== 2) { delete t.L2; delete t.pivot; }
     if (t.dir === undefined) delete t.dir;
+    if (!t.origin || String(t.origin).trim() === "" || String(t.origin).trim() === "0") delete t.origin;
+  }
+
+  // Точки-кандидаты для начала детали: вершины, середины сторон, центры засечек и надписей, порты
+  function originCandidates(parsed) {
+    const out = [{ expr: "0", what: "точка 0" }];
+    for (const pr of parsed.prims) {
+      const pts = pr.pts || [];
+      pts.forEach((p, i) => out.push({ expr: p, what: pr.t === "tick" ? "засечка" : pr.t === "text" ? "надпись" : "вершина" }));
+      if (pr.t === "line" || pr.t === "poly") {
+        const n = pts.length;
+        for (let i = 1; i < n + (pr.t === "poly" ? 1 : 0); i++) {
+          const a = pts[i - 1], b = pts[i % n];
+          out.push({ expr: `(${a} + ${b})/2`, what: "середина стороны" });
+        }
+      }
+    }
+    for (const p of parsed.ports) out.push({ expr: p.at, what: "порт " + p.id });
+    return out;
   }
 
   function preview() {
@@ -1838,6 +1998,7 @@ var VSB = (typeof window !== "undefined" ? (window.VSB = window.VSB || {}) : (gl
     let x = 0;
     const parts = [];
     let y0 = Infinity, y1 = -Infinity;
+    const cands = originCandidates(parsed);
     for (const d of dirs) {
       const el = V.makeElFrom(t, 0, 0, d[0]);
       if (t.dirs === 2) el.dir2 = d[1];
@@ -1845,7 +2006,18 @@ var VSB = (typeof window !== "undefined" ? (window.VSB = window.VSB || {}) : (gl
       try { g = V.geometry(el, t, { pos: "1" }); } catch (e) { g = { shapes: [], ports: [] }; }
       const b = V.shapesBox(g.shapes.concat(g.ports.map((p) => ({ t: "circle", at: p.p, r: 1 })))) || [-2, -2, 2, 2];
       const dx = x - b[0];
-      parts.push(`<g transform="translate(${f3(dx)} 0)">${g.shapes.map((s) => V.shapeSvg(s)).join("")}${g.ports.map((p) => `<circle cx="${f3(p.p[0])}" cy="${f3(p.p[1])}" r="0.8" fill="#fff" stroke="#1e9e63" stroke-width="0.3"/><text x="${f3(p.p[0] + 1)}" y="${f3(p.p[1] - 1)}" font-size="2.4" fill="#1e9e63">${esc(p.id)}</text>`).join("")}<path d="M-1 0 H1 M0 -1 V1" stroke="#c0392b" stroke-width="0.25"/></g>`);
+      // серые точки: щелчок переносит начало детали сюда
+      const seen = new Set();
+      const dots = [];
+      for (const c of cands) {
+        let p;
+        try { p = V.localPoint(el, t, c.expr); } catch (e) { continue; }
+        const k = Math.round(p[0] * 20) + ":" + Math.round(p[1] * 20);
+        if (seen.has(k)) continue;
+        seen.add(k);
+        dots.push(`<circle class="cand" data-org="${esc(c.expr)}" cx="${f3(p[0])}" cy="${f3(p[1])}" r="0.75"><title>${esc(c.what)}: ${esc(c.expr)}</title></circle>`);
+      }
+      parts.push(`<g transform="translate(${f3(dx)} 0)">${g.shapes.map((s) => V.shapeSvg(s)).join("")}${g.ports.map((p) => `<circle cx="${f3(p.p[0])}" cy="${f3(p.p[1])}" r="0.8" fill="#fff" stroke="#1e9e63" stroke-width="0.3"/><text x="${f3(p.p[0] + 1)}" y="${f3(p.p[1] - 1)}" font-size="2.4" fill="#1e9e63">${esc(p.id)}</text>`).join("")}${dots.join("")}<path d="M-1.6 0 H1.6 M0 -1.6 V1.6" stroke="#c0392b" stroke-width="0.35" pointer-events="none"/><circle cx="0" cy="0" r="1.1" fill="none" stroke="#c0392b" stroke-width="0.25" pointer-events="none"/></g>`);
       x = dx + b[2] + 10;
       y0 = Math.min(y0, b[1]); y1 = Math.max(y1, b[3]);
     }
@@ -1904,11 +2076,20 @@ var VSB = (typeof window !== "undefined" ? (window.VSB = window.VSB || {}) : (gl
     $("#tlState").textContent = "Есть несохранённые изменения";
   });
   $("#tlForm").addEventListener("change", (e) => { if (e.target.dataset.f === "dirs") { readForm(); form(); } });
+  function setOrigin(expr) {
+    $("#tlOrigin").value = expr;
+    readForm();
+    preview();
+    $("#tlState").textContent = "Начало перенесено — сохраните шаблон";
+  }
   $("#tlForm").addEventListener("click", (e) => {
+    const c = e.target.closest && e.target.closest("[data-org]");
+    if (c && st.cur) { setOrigin(c.getAttribute("data-org")); return; }
     const b = e.target.closest("button");
     if (!b || !st.cur) return;
     if (b.dataset.pdel !== undefined) { readForm(); st.cur.params.splice(+b.dataset.pdel, 1); form(); return; }
     const a = b.dataset.tact;
+    if (a === "org0") { setOrigin("0"); return; }
     if (a === "padd") { readForm(); st.cur.params.push({ k: "p" + (st.cur.params.length + 1), label: "Параметр", def: "" }); form(); }
     if (a === "save") save();
     if (a === "copy") { readForm(); newTpl(st.cur); }
@@ -2046,16 +2227,20 @@ var VSB = (typeof window !== "undefined" ? (window.VSB = window.VSB || {}) : (gl
     if (it.type === "leader") return [{ name: "leader", p: [it.sx, it.sy] }];
     const t = V.tpl(it.tpl);
     const out = [];
-    const u = V.vec(it.dir);
-    if (t.L > 0 || it.L > 0) out.push({ name: "end", p: [it.x + u[0] * it.L, it.y + u[1] * it.L] });
+    // ручки только поворачивают деталь; длина на листе — из шаблона
+    const L = V.lenOf(it, t);
+    if (L > 0) {
+      const s = V.localPoint(it, t, "0"), u = V.vec(it.dir);
+      out.push({ name: "end", p: [s[0] + u[0] * L, s[1] + u[1] * L] });
+    }
     if (t.dirs === 2) {
-      const pv = pivotOf(it, t), w = V.vec(it.dir2);
-      out.push({ name: "end2", p: [pv[0] + w[0] * it.L2, pv[1] + w[1] * it.L2] });
+      const pv = pivotOf(it, t), w = V.vec(it.dir2), L2 = V.len2Of(it, t);
+      out.push({ name: "end2", p: [pv[0] + w[0] * L2, pv[1] + w[1] * L2] });
     }
     return out;
   }
   function pivotOf(el, t) {
-    try { const p = V.point(t.pivot || "L*u", V.envFor(el, t)); return [el.x + p[0], el.y + p[1]]; } catch (e) { return [el.x, el.y]; }
+    try { return V.localPoint(el, t, t.pivot || "L*u"); } catch (e) { return [el.x, el.y]; }
   }
   function drawOver() {
     const parts = [];
@@ -2160,8 +2345,30 @@ var VSB = (typeof window !== "undefined" ? (window.VSB = window.VSB || {}) : (gl
     const anyManual = withSpec.some((e) => V.manualPos(e));
     return `<h4>Номер на выноске</h4>
       ${field("Номер позиции", inp(`type="text" data-pos value="${esc(val)}" placeholder="${esc(ph)}" title="Пусто — номер ставится автоматически"`))}
-      <label class="chk"><input type="checkbox" id="posAll" checked> и всем таким же деталям схемы</label>
-      <div class="row"><button data-act="ldSel" title="Одна выноска-веер ко всем выделенным деталям">Выноска к ${els.length > 1 ? "выделенным" : "детали"}</button>${anyManual ? `<button data-act="posReset">Вернуть автономер</button>` : ""}</div>`;
+      <label class="chk"><input type="checkbox" id="posAll"${ui.posAll === false ? "" : " checked"}> и всем таким же деталям схемы</label>
+      <div class="row"><button data-act="ldSel" id="ldBtn">${ldLabel(els)}</button>${anyManual ? `<button data-act="posReset">Вернуть автономер</button>` : ""}</div>
+      <p class="note" id="ldNote">${ldNote(els)}</p>`;
+  }
+  // сколько одинаковых деталей схемы ещё без номерной выноски
+  function sameEls(els) {
+    const keys = new Set(els.map((x) => (V.specOf(x) || {}).key).filter(Boolean));
+    const out = [];
+    for (const sh of V.scheme.sheets) for (const x of sh.items) if (x.type === "el" && (els.includes(x) || keys.has((V.specOf(x) || {}).key))) out.push(x);
+    return out;
+  }
+  function withoutLeader(els) {
+    const have = new Set();
+    for (const sh of V.scheme.sheets) for (const it of sh.items) if (it.type === "leader" && !it.text) for (const t of it.targets) if (t.id) have.add(t.id);
+    return els.filter((x) => !have.has(x.id));
+  }
+  function ldLabel(els) {
+    if (ui.posAll === false) return els.length > 1 ? "Одна выноска к выделенным" : "Выноска к детали";
+    return `Выноски ко всем таким деталям (${withoutLeader(sameEls(els)).length})`;
+  }
+  function ldNote(els) {
+    if (ui.posAll === false) return "Одна выноска-веер ко всем выделенным деталям.";
+    const all = sameEls(els), free = withoutLeader(all);
+    return `Таких деталей в схеме: ${all.length}, без выноски: ${free.length}. Каждой — своя выноска с тем же номером.`;
   }
 
   function renderProps() {
@@ -2175,18 +2382,20 @@ var VSB = (typeof window !== "undefined" ? (window.VSB = window.VSB || {}) : (gl
       box.innerHTML = `<h3>Схема</h3>
         ${field("Название", inp(`type="text" data-set="title" value="${esc(s.title)}"`))}
         <h4>Подсчёт деталей</h4>
-        <p class="note big">Во всей схеме: <b>${sp.count}</b> шт · на этом листе: <b>${V.specView(sh.id).count}</b> шт · позиций: <b>${sp.rows.length}</b></p>
-        ${countHtml(sh.items.filter(isEl), "На листе «" + esc(sh.name) + "»")}
+        <p class="note big">По спецификации (${V.specMode() === "std" ? "по выноскам" : "по деталям"}): во всей схеме <b>${V.specView(null).count}</b> шт · на этом листе <b>${V.specView(sh.id).count}</b> шт · позиций <b>${V.specView(null).rows.length}</b></p>
+        <p class="note">Нарисовано деталей: во всей схеме ${sp.count}, на листе ${V.countByName(sh.items).all}.</p>
+        ${countHtml(sh.items.filter(isEl), "Нарисовано на листе «" + esc(sh.name) + "»")}
         ${manualCnt ? `<p class="note">Ручных номеров: ${manualCnt}. <button data-act="posResetAll">Сбросить все</button></p>` : ""}
         <h4>Для спецификации</h4>
         ${field("Сталь (тип)", inp(`type="text" data-set="steel" value="${esc(st.steel)}"`))}
         ${field("Сталь, мм", inp(`type="text" data-set="mm" value="${esc(st.mm)}"`))}
         ${field("Тип фланца", inp(`type="text" data-set="flange" value="${esc(st.flange)}"`))}
         ${field("Станд. звено, мм", inp(`type="number" data-set="std" value="${esc(st.std)}"`))}
+        ${field("Расчёт", `<select data-set="specMode">${Object.entries(V.SPEC_MODES).map(([k, n]) => `<option value="${k}"${V.specMode() === k ? " selected" : ""}>${n}</option>`).join("")}</select>`)}
         <h4>Лист</h4>
         ${field("Название", inp(`type="text" data-sheetset="name" value="${esc(sh.name)}"`))}
         ${field("Формат", `<select data-sheetset="orient"><option value="P"${sh.orient !== "L" ? " selected" : ""}>A4 книжная</option><option value="L"${sh.orient === "L" ? " selected" : ""}>A4 альбомная</option></select>`)}
-        ${field("Рамка", `<select data-sheetset="frame"><option value="1"${sh.frame ? " selected" : ""}>есть</option><option value="0"${!sh.frame ? " selected" : ""}>нет</option></select>`)}
+        ${field("Рамка", `<select data-sheetset="frameOn"><option value="0"${!sh.frameOn ? " selected" : ""}>нет</option><option value="1"${sh.frameOn ? " selected" : ""}>есть (ГОСТ 20/5/5/5)</option></select>`)}
         <h4>Выноски</h4>
         <div class="row" style="margin-top:0"><button data-act="autoLd" title="Номера позиций ко всем деталям без выносок; одинаковые звенья подряд — одной выноской">Выноски ко всем деталям</button><button data-act="clearLd">Убрать номерные</button></div>
         <h4>Действия с листом</h4>
@@ -2213,7 +2422,7 @@ var VSB = (typeof window !== "undefined" ? (window.VSB = window.VSB || {}) : (gl
     if (it.type === "leader") {
       const tg = (it.targets || []).map((t) => (t.id ? V.findItem(t.id) : null)).filter(isEl);
       box.innerHTML = `<h3>Выноска</h3>
-        ${tg.length ? posHtml(tg).replace(/Выноска к (выделенным|детали)/, "Ещё одна выноска") : ""}
+        ${tg.length ? posHtml(tg).replace(/Одна выноска к выделенным|Выноска к детали/, "Ещё одна выноска") : ""}
         <h4>Подпись</h4>
         ${field("Свой текст", inp(`type="text" data-lset="text" value="${esc(it.text || "")}" placeholder="вместо номера: ${esc(V.leaderText(Object.assign({}, it, { text: "" })))}"`))}
         ${field("Вторая строка", inp(`type="text" data-lset="text2" value="${esc(it.text2 || "")}" placeholder="например, 10шт"`))}
@@ -2234,11 +2443,25 @@ var VSB = (typeof window !== "undefined" ? (window.VSB = window.VSB || {}) : (gl
       ${field("Направление, °", inp(`type="number" step="15" data-el="dir" value="${f3(it.dir)}"`))}
       ${presets("dir")}
       ${t.dirs === 2 ? field(t.id === "elbow" ? "После поворота, °" : "Ответвление, °", inp(`type="number" step="15" data-el="dir2" value="${f3(it.dir2)}"`)) + presets("dir2") : ""}
-      ${t.L > 0 || it.L > 0 ? field("Длина на листе, мм", inp(`type="number" step="0.5" min="0.5" data-el="L" value="${f3(it.L)}"`)) : ""}
-      ${t.dirs === 2 ? field("Длина ветки, мм", inp(`type="number" step="0.5" min="0.5" data-el="L2" value="${f3(it.L2)}"`)) : ""}
+      ${t.L > 0 ? `<p class="note">Длина на листе — из шаблона: ${f3(t.L)} мм${t.dirs === 2 ? `, ветка ${f3(t.L2 || 0)} мм` : ""}. Другая длина — другой шаблон (кнопка ниже).</p>` : ""}
+      ${it.L !== undefined || it.L2 !== undefined ? `<p class="note">У этой детали своя длина ${f3(V.lenOf(it, t))} мм (старая схема). <button data-act="lenReset">Как в шаблоне</button></p>` : ""}
       ${field("Засечки", `<select data-el="tick"><option value="auto">авто</option>${[0, 30, 90, 150].map((a) => `<option value="${a}"${String(it.tick) === String(a) ? " selected" : ""}>${a}°</option>`).join("")}</select>`)}
       <div class="row">${t.chain ? `<button data-act="repeat">Размножить…</button>` : ""}<button data-act="dup">Дублировать</button><button class="danger" data-act="del">Удалить</button></div>
-      <div class="row" id="repeatRow" hidden>${inp('type="number" id="repN" min="1" max="99" value="4" style="width:80px"')}<button data-act="repeatGo">Добавить звеньев</button></div>`;
+      <div class="row" id="repeatRow" hidden>${inp('type="number" id="repN" min="1" max="99" value="4" style="width:80px"')}<button data-act="repeatGo">Добавить звеньев</button></div>
+      <h4>Шаблон</h4>
+      <p class="note">Измените параметры выше и сохраните деталь как шаблон — он появится в палитре «${esc(t.cat || "Мои")}».</p>
+      <div class="row" style="margin-top:0"><button class="accent" data-act="asTpl">Сохранить как шаблон…</button><button data-act="updTpl" title="Записать текущие параметры в шаблон «${esc(t.name)}» как значения по умолчанию">Обновить шаблон</button></div>
+      <div id="asTplForm" hidden>
+        ${field("Название", inp(`type="text" id="asTplName" value="${esc(suggestName(it, t))}"`))}
+        ${t.L > 0 ? field("Длина на листе, мм", inp(`type="number" id="asTplL" step="0.5" min="0.5" value="${f3(V.lenOf(it, t))}"`)) : ""}
+        <div class="row" style="margin-top:4px"><button class="accent" data-act="asTplGo">Сохранить шаблон</button><button data-act="asTplCancel">Отмена</button></div>
+      </div>`;
+  }
+  // имя нового шаблона по умолчанию: «Звено воздуховода 300x300, 650»
+  function suggestName(it, t) {
+    const p = it.params || {};
+    const parts = [p.size, p.size2 ? "→ " + p.size2 : "", p.len && t.spec && t.spec.area === "duct" ? p.len : "", p.angle ? p.angle + "°" : "", p.mark && t.id !== "duct" ? "" : ""].filter(Boolean);
+    return (t.name.replace(/\s*\(.*\)$/, "") + " " + parts.join(", ")).trim();
   }
 
   // ---------- спецификация ----------
@@ -2247,14 +2470,22 @@ var VSB = (typeof window !== "undefined" ? (window.VSB = window.VSB || {}) : (gl
     const view = V.specView(specSheetId());
     const st = V.scheme.settings;
     const scopeName = ui.specScope === "sheet" ? `лист «${V.sheet().name}»` : "вся схема";
+    const std = V.specMode() === "std";
     $("#specTitle").textContent = `Спецификация — ${view.rows.length} поз., ${view.count} дет., ${String(view.total).replace(".", ",")} м²`;
     $("#specScope").value = ui.specScope || "";
+    $("#specMode").value = V.specMode();
     const n = (x) => (x === null || x === undefined ? "—" : String(x).replace(".", ","));
     ui.specRowsView = view.rows;
-    if (!view.rows.length) { $("#specBody").innerHTML = `<p class="empty" style="padding:8px 12px">Пока пусто — поставьте детали на ${ui.specScope === "sheet" ? "этот лист" : "лист"}.</p>`; return; }
-    const els = ui.specScope === "sheet" ? V.sheet().items.filter(isEl) : V.scheme.sheets.flatMap((s) => s.items.filter(isEl));
-    const cnt = V.countByName(els);
-    $("#specBody").innerHTML = `<div class="chips"><span>${esc(scopeName)}: <b>${cnt.all} дет.</b></span>${cnt.list.map(([nm, k]) => `<span>${esc(nm)} <b>${k}</b></span>`).join("")}</div>
+    ui.specMissing = view.missing || [];
+    const miss = ui.specMissing.length
+      ? `<div class="miss">Без номерной выноски: <b>${ui.specMissing.length} дет.</b> — в стандартном расчёте не учтены. <span class="link" data-sact="showMiss">Показать</span> <span class="link" data-sact="ldMiss">Поставить им выноски</span></div>`
+      : "";
+    if (!view.rows.length) {
+      $("#specBody").innerHTML = miss + `<p class="empty" style="padding:8px 12px">${std ? "Пока нет номерных выносок — позиции считаются по ним. Поставьте выноски или переключитесь на «Расширенный»." : `Пока пусто — поставьте детали на ${ui.specScope === "sheet" ? "этот лист" : "лист"}.`}</p>`;
+      return;
+    }
+    const byName = V.rowsByName(view.rows);
+    $("#specBody").innerHTML = miss + `<div class="chips"><span>${esc(scopeName)}, ${std ? "по выноскам" : "по деталям"}: <b>${view.count} дет.</b></span>${byName.map(([nm, k]) => `<span>${esc(nm)} <b>${k}</b></span>`).join("")}</div>
       <table class="st"><thead><tr><th>№</th><th>Наименование</th><th>Размеры</th><th>Длина, мм</th><th>Сталь</th><th>мм</th><th>Фланец</th><th>Кол-во</th><th>Площ. ед., м²</th><th>Общая, м²</th><th>Примечание</th></tr></thead><tbody>${view.rows.map((r, i) => `<tr data-row="${i}"${r.dup ? ' class="dup"' : ""} title="Щелчок — выделить детали этой позиции"><td class="n">${esc(r.num)}${r.manual ? '<span class="hand" title="Номер задан вручную">✎</span>' : ""}</td><td>${esc(r.name)}</td><td>${esc(r.size)}</td><td class="n">${esc(r.len)}</td><td>${esc(st.steel)}</td><td>${esc(st.mm)}</td><td>${esc(st.flange)}</td><td class="n">${r.qty}</td><td class="n">${n(r.unit)}</td><td class="n">${n(r.total)}</td><td>${esc(r.note || "")}</td></tr>`).join("")}<tr class="tot"><td></td><td colspan="6">Итого</td><td class="n">${view.count}</td><td></td><td class="n">${n(view.total)}</td><td></td></tr></tbody></table>`;
   }
 
@@ -2321,12 +2552,10 @@ var VSB = (typeof window !== "undefined" ? (window.VSB = window.VSB || {}) : (gl
     } else if (ui.phase === 1) {
       const v = [p[0] - ui.start[0], p[1] - ui.start[1]];
       const len = Math.hypot(v[0], v[1]);
+      // мышь задаёт только направление звена, длина — из шаблона
       let d = ui.dir;
       if (len > 1.2) d = shift ? V.norm(Math.round(V.angOf(v[0], v[1]))) : V.snapAng(V.angOf(v[0], v[1]), 15);
-      const u = V.vec(d);
-      const L = Math.max(1, V.round(v[0] * u[0] + v[1] * u[1], 0.5));
       ui.preview = V.makeEl(t.id, ui.start[0], ui.start[1], d);
-      ui.preview.L = len > 1.2 ? L : t.L;
       ui.curDir = d;
       ui.snapPort = null;
     } else if (ui.phase === 2) {
@@ -2503,13 +2732,11 @@ var VSB = (typeof window !== "undefined" ? (window.VSB = window.VSB || {}) : (gl
       if (d.h === "leader") { it.sx = V.round(p[0], 0.5); it.sy = V.round(p[1], 0.5); }
       else {
         const t = V.tpl(it.tpl);
-        const base = d.h === "end" ? [it.x, it.y] : pivotOf(it, t);
+        const base = d.h === "end" ? V.localPoint(it, t, "0") : pivotOf(it, t);
         const v = [p[0] - base[0], p[1] - base[1]];
         if (Math.hypot(v[0], v[1]) > 0.8) {
           const a = e.shiftKey ? V.norm(Math.round(V.angOf(v[0], v[1]))) : V.snapAng(V.angOf(v[0], v[1]), 15);
-          const u = V.vec(a);
-          const L = Math.max(0.5, V.round(v[0] * u[0] + v[1] * u[1], 0.5));
-          if (d.h === "end") { it.dir = a; it.L = L; } else { it.dir2 = a; it.L2 = L; }
+          if (d.h === "end") it.dir = a; else it.dir2 = a;
         }
       }
       V._spec = null;
@@ -2662,11 +2889,19 @@ var VSB = (typeof window !== "undefined" ? (window.VSB = window.VSB || {}) : (gl
       const sh = V.sheet();
       V.edit(() => {
         const k = el.dataset.sheetset;
-        sh[k] = k === "frame" ? el.value === "1" : el.value;
+        sh[k] = k === "frameOn" ? el.value === "1" : el.value;
       });
       if (el.dataset.sheetset === "orient") fit();
       return;
     }
+    if (el.id === "posAll") {
+      ui.posAll = el.checked;
+      const els = posTargets();
+      if ($("#ldBtn")) $("#ldBtn").textContent = ldLabel(els);
+      if ($("#ldNote")) $("#ldNote").textContent = ldNote(els);
+      return;
+    }
+    if (el.id === "asTplName" || el.id === "asTplL" || el.id === "repN") return;
     if (el.dataset.pos !== undefined) {
       setPos(posTargets(), el.value, $("#posAll") && $("#posAll").checked);
       return;
@@ -2688,6 +2923,9 @@ var VSB = (typeof window !== "undefined" ? (window.VSB = window.VSB || {}) : (gl
     }
     if (el.dataset.lset) V.edit(() => { it[el.dataset.lset] = el.dataset.lset === "size" ? Math.max(1.5, +el.value || 5) : el.value; });
     if (el.hasAttribute("data-nospec")) V.edit(() => { it.nospec = el.checked; });
+  });
+  $("#props").addEventListener("keydown", (e) => {
+    if (e.key === "Enter" && (e.target.id === "asTplName" || e.target.id === "asTplL")) { e.preventDefault(); const b = $('#props [data-act="asTplGo"]'); if (b) b.click(); }
   });
   $("#props").addEventListener("click", (e) => {
     const b = e.target.closest("button");
@@ -2714,13 +2952,50 @@ var VSB = (typeof window !== "undefined" ? (window.VSB = window.VSB || {}) : (gl
     }
     if (act === "cnt" && it) V.edit(() => { it.text2 = it.targets.length + "шт"; });
     if (act === "ldSel") {
-      const els = posTargets().filter((x) => V.sheet().items.includes(x));
+      const targets = posTargets();
+      if (ui.posAll !== false) {
+        // каждой такой детали схемы — своя выноска с тем же номером
+        const add = V.leadersEach(withoutLeader(sameEls(targets)));
+        if (!add.length) { V.io.toast("У всех таких деталей уже есть выноски"); return; }
+        V.edit(() => { for (const a of add) a.sheet.items.push(a.leader); });
+        ui.sel = new Set(add.filter((a) => a.sheet === V.sheet()).map((a) => a.leader.id));
+        redraw(); renderProps();
+        const other = add.filter((a) => a.sheet !== V.sheet()).length;
+        V.io.toast(`Выносок: ${add.length}${other ? ` (на других листах: ${other})` : ""} — их можно перетащить`);
+        return;
+      }
+      const els = targets.filter((x) => V.sheet().items.includes(x));
       const ld = V.leaderFor(V.sheet(), els);
       if (!ld) { V.io.toast("Выделите детали на этом листе"); return; }
       V.edit(() => V.sheet().items.push(ld));
       ui.sel = new Set([ld.id]);
       redraw(); renderProps();
       V.io.toast("Выноска поставлена — её можно перетащить");
+    }
+    if (act === "lenReset" && it) V.edit(() => { delete it.L; delete it.L2; });
+    if (act === "asTpl") { $("#asTplForm").hidden = false; $("#asTplName").focus(); $("#asTplName").select(); }
+    if (act === "asTplCancel") $("#asTplForm").hidden = true;
+    if (act === "asTplGo" && it) {
+      const name = $("#asTplName").value.trim();
+      if (!name) { $("#asTplName").focus(); return; }
+      const L = $("#asTplL") ? +$("#asTplL").value : undefined;
+      const id = V.templateFromEl(it, name, L);
+      // деталь становится экземпляром нового шаблона
+      V.edit(() => { it.tpl = id; delete it.L; delete it.L2; });
+      renderPalette();
+      V.io.toast(`Шаблон «${name}» добавлен в палитру`);
+      const b = document.querySelector(`#palList [data-tpl="${CSS.escape(id)}"]`);
+      if (b) { b.scrollIntoView({ block: "nearest" }); b.classList.add("on"); setTimeout(() => b.classList.remove("on"), 1500); }
+    }
+    if (act === "updTpl" && it) {
+      const t = V.tpl(it.tpl);
+      if (!window.confirm(`Записать параметры этой детали в шаблон «${t.name}» как значения по умолчанию? Уже стоящие детали не изменятся.`)) return;
+      const c = V.prepTpl(t);
+      delete c.builtin; delete c.modified; delete c.hidden;
+      c.params = (t.params || []).map((p) => Object.assign({}, p, { def: it.params[p.k] !== undefined ? it.params[p.k] : p.def }));
+      V.putTemplate(c);
+      renderPalette();
+      V.io.toast(`Шаблон «${t.name}» обновлён`);
     }
     if (act === "posReset") setPos(posTargets(), "", $("#posAll") && $("#posAll").checked);
     if (act === "posResetAll") {
@@ -2790,7 +3065,28 @@ var VSB = (typeof window !== "undefined" ? (window.VSB = window.VSB || {}) : (gl
   }
   $("#specToggle").onclick = () => setSpecOpen($("#specPanel").classList.contains("collapsed"));
   if (V.store.get("vsb.specOpen") === "1") setSpecOpen(true);
+  $("#specMode").addEventListener("change", (e) => {
+    const v = e.target.value === "ext" ? "ext" : "std";
+    V.edit(() => { V.scheme.settings.specMode = v; });
+    V.io.toast(v === "std" ? "Стандартный расчёт: позиции и количество — по выноскам" : "Расширенный расчёт: все нарисованные детали");
+  });
   $("#specBody").addEventListener("click", (e) => {
+    const sa = e.target.closest("[data-sact]");
+    if (sa) {
+      const miss = ui.specMissing || [];
+      if (sa.dataset.sact === "showMiss" && miss.length) {
+        if (!miss.some((m) => V.sheet().items.includes(m))) { const si = V.scheme.sheets.findIndex((sh) => sh.items.includes(miss[0])); if (si >= 0) setSheet(si); }
+        setTool("select");
+        ui.sel = new Set(miss.filter((m) => V.sheet().items.includes(m)).map((m) => m.id));
+        redraw(); renderProps();
+      }
+      if (sa.dataset.sact === "ldMiss" && miss.length) {
+        const add = V.leadersEach(miss);
+        V.edit(() => { for (const a of add) a.sheet.items.push(a.leader); });
+        V.io.toast(`Поставлено выносок: ${add.length}`);
+      }
+      return;
+    }
     const tr = e.target.closest("tr[data-row]");
     if (!tr || !ui.specRowsView) return;
     const row = ui.specRowsView[+tr.dataset.row];
@@ -2851,7 +3147,7 @@ var VSB = (typeof window !== "undefined" ? (window.VSB = window.VSB || {}) : (gl
   });
   $("#bAddSheet").onclick = () => {
     const cur = V.sheet();
-    const sh = { id: V.uid(), name: "Лист " + (V.scheme.sheets.length + 1), orient: cur.orient || "P", frame: true, items: [] };
+    const sh = { id: V.uid(), name: "Лист " + (V.scheme.sheets.length + 1), orient: cur.orient || "P", items: [] };
     V.edit(() => V.scheme.sheets.push(sh));
     setSheet(V.scheme.sheets.length - 1);
   };

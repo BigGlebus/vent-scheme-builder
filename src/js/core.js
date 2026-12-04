@@ -212,16 +212,35 @@ var VSB = (typeof window !== "undefined" ? (window.VSB = window.VSB || {}) : (gl
       if (el.params && el.params[k] !== undefined) return el.params[k];
       const p = (tpl.params || []).find((q) => q.k === k);
       if (p) return p.def;
-      if (k === "L") return el.L;
+      if (k === "L") return V.lenOf(el, tpl);
       return "";
     });
+  };
+
+  // Длины на листе: у детали — из шаблона (своя длина бывает только у старых схем)
+  V.lenOf = (el, tpl) => (el.L !== undefined ? +el.L : +tpl.L || 0);
+  V.len2Of = (el, tpl) => (el.L2 !== undefined ? +el.L2 : +tpl.L2 || 0);
+
+  // Начало детали: точка шаблона, которой деталь ставится на лист и к свободному концу трассы.
+  // По умолчанию — точка 0; в шаблоне задаётся полем origin (любое выражение точки).
+  V.originVec = function (tpl, env) {
+    if (!tpl.origin || String(tpl.origin).trim() === "" || String(tpl.origin).trim() === "0") return [0, 0];
+    try { return V.point(tpl.origin, env); } catch (e) { return [0, 0]; }
+  };
+  // Точка шаблона (выражение) в координатах листа с учётом начала детали
+  V.localPoint = function (el, tpl, src) {
+    const env = V.envFor(el, tpl);
+    const org = V.originVec(tpl, env);
+    const p = V.point(src, env);
+    return [el.x + p[0] - org[0], el.y + p[1] - org[1]];
   };
 
   // Геометрия экземпляра в координатах листа
   V.geometry = function (el, tpl, extra) {
     const parsed = tpl._parsed || (tpl._parsed = V.parseDSL(tpl.dsl));
     const env = V.envFor(el, tpl);
-    const o = [el.x, el.y];
+    const org = V.originVec(tpl, env);
+    const o = [el.x - org[0], el.y - org[1]];
     const P = (src) => { const p = V.point(src, env); return [o[0] + p[0], o[1] + p[1]]; };
     const shapes = [];
     for (const pr of parsed.prims) {

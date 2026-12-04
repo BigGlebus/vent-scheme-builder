@@ -67,16 +67,20 @@
     if (it.type === "leader") return [{ name: "leader", p: [it.sx, it.sy] }];
     const t = V.tpl(it.tpl);
     const out = [];
-    const u = V.vec(it.dir);
-    if (t.L > 0 || it.L > 0) out.push({ name: "end", p: [it.x + u[0] * it.L, it.y + u[1] * it.L] });
+    // ручки только поворачивают деталь; длина на листе — из шаблона
+    const L = V.lenOf(it, t);
+    if (L > 0) {
+      const s = V.localPoint(it, t, "0"), u = V.vec(it.dir);
+      out.push({ name: "end", p: [s[0] + u[0] * L, s[1] + u[1] * L] });
+    }
     if (t.dirs === 2) {
-      const pv = pivotOf(it, t), w = V.vec(it.dir2);
-      out.push({ name: "end2", p: [pv[0] + w[0] * it.L2, pv[1] + w[1] * it.L2] });
+      const pv = pivotOf(it, t), w = V.vec(it.dir2), L2 = V.len2Of(it, t);
+      out.push({ name: "end2", p: [pv[0] + w[0] * L2, pv[1] + w[1] * L2] });
     }
     return out;
   }
   function pivotOf(el, t) {
-    try { const p = V.point(t.pivot || "L*u", V.envFor(el, t)); return [el.x + p[0], el.y + p[1]]; } catch (e) { return [el.x, el.y]; }
+    try { return V.localPoint(el, t, t.pivot || "L*u"); } catch (e) { return [el.x, el.y]; }
   }
   function drawOver() {
     const parts = [];
@@ -181,8 +185,30 @@
     const anyManual = withSpec.some((e) => V.manualPos(e));
     return `<h4>Номер на выноске</h4>
       ${field("Номер позиции", inp(`type="text" data-pos value="${esc(val)}" placeholder="${esc(ph)}" title="Пусто — номер ставится автоматически"`))}
-      <label class="chk"><input type="checkbox" id="posAll" checked> и всем таким же деталям схемы</label>
-      <div class="row"><button data-act="ldSel" title="Одна выноска-веер ко всем выделенным деталям">Выноска к ${els.length > 1 ? "выделенным" : "детали"}</button>${anyManual ? `<button data-act="posReset">Вернуть автономер</button>` : ""}</div>`;
+      <label class="chk"><input type="checkbox" id="posAll"${ui.posAll === false ? "" : " checked"}> и всем таким же деталям схемы</label>
+      <div class="row"><button data-act="ldSel" id="ldBtn">${ldLabel(els)}</button>${anyManual ? `<button data-act="posReset">Вернуть автономер</button>` : ""}</div>
+      <p class="note" id="ldNote">${ldNote(els)}</p>`;
+  }
+  // сколько одинаковых деталей схемы ещё без номерной выноски
+  function sameEls(els) {
+    const keys = new Set(els.map((x) => (V.specOf(x) || {}).key).filter(Boolean));
+    const out = [];
+    for (const sh of V.scheme.sheets) for (const x of sh.items) if (x.type === "el" && (els.includes(x) || keys.has((V.specOf(x) || {}).key))) out.push(x);
+    return out;
+  }
+  function withoutLeader(els) {
+    const have = new Set();
+    for (const sh of V.scheme.sheets) for (const it of sh.items) if (it.type === "leader" && !it.text) for (const t of it.targets) if (t.id) have.add(t.id);
+    return els.filter((x) => !have.has(x.id));
+  }
+  function ldLabel(els) {
+    if (ui.posAll === false) return els.length > 1 ? "Одна выноска к выделенным" : "Выноска к детали";
+    return `Выноски ко всем таким деталям (${withoutLeader(sameEls(els)).length})`;
+  }
+  function ldNote(els) {
+    if (ui.posAll === false) return "Одна выноска-веер ко всем выделенным деталям.";
+    const all = sameEls(els), free = withoutLeader(all);
+    return `Таких деталей в схеме: ${all.length}, без выноски: ${free.length}. Каждой — своя выноска с тем же номером.`;
   }
 
   function renderProps() {
@@ -196,18 +222,20 @@
       box.innerHTML = `<h3>Схема</h3>
         ${field("Название", inp(`type="text" data-set="title" value="${esc(s.title)}"`))}
         <h4>Подсчёт деталей</h4>
-        <p class="note big">Во всей схеме: <b>${sp.count}</b> шт · на этом листе: <b>${V.specView(sh.id).count}</b> шт · позиций: <b>${sp.rows.length}</b></p>
-        ${countHtml(sh.items.filter(isEl), "На листе «" + esc(sh.name) + "»")}
+        <p class="note big">По спецификации (${V.specMode() === "std" ? "по выноскам" : "по деталям"}): во всей схеме <b>${V.specView(null).count}</b> шт · на этом листе <b>${V.specView(sh.id).count}</b> шт · позиций <b>${V.specView(null).rows.length}</b></p>
+        <p class="note">Нарисовано деталей: во всей схеме ${sp.count}, на листе ${V.countByName(sh.items).all}.</p>
+        ${countHtml(sh.items.filter(isEl), "Нарисовано на листе «" + esc(sh.name) + "»")}
         ${manualCnt ? `<p class="note">Ручных номеров: ${manualCnt}. <button data-act="posResetAll">Сбросить все</button></p>` : ""}
         <h4>Для спецификации</h4>
         ${field("Сталь (тип)", inp(`type="text" data-set="steel" value="${esc(st.steel)}"`))}
         ${field("Сталь, мм", inp(`type="text" data-set="mm" value="${esc(st.mm)}"`))}
         ${field("Тип фланца", inp(`type="text" data-set="flange" value="${esc(st.flange)}"`))}
         ${field("Станд. звено, мм", inp(`type="number" data-set="std" value="${esc(st.std)}"`))}
+        ${field("Расчёт", `<select data-set="specMode">${Object.entries(V.SPEC_MODES).map(([k, n]) => `<option value="${k}"${V.specMode() === k ? " selected" : ""}>${n}</option>`).join("")}</select>`)}
         <h4>Лист</h4>
         ${field("Название", inp(`type="text" data-sheetset="name" value="${esc(sh.name)}"`))}
         ${field("Формат", `<select data-sheetset="orient"><option value="P"${sh.orient !== "L" ? " selected" : ""}>A4 книжная</option><option value="L"${sh.orient === "L" ? " selected" : ""}>A4 альбомная</option></select>`)}
-        ${field("Рамка", `<select data-sheetset="frame"><option value="1"${sh.frame ? " selected" : ""}>есть</option><option value="0"${!sh.frame ? " selected" : ""}>нет</option></select>`)}
+        ${field("Рамка", `<select data-sheetset="frameOn"><option value="0"${!sh.frameOn ? " selected" : ""}>нет</option><option value="1"${sh.frameOn ? " selected" : ""}>есть (ГОСТ 20/5/5/5)</option></select>`)}
         <h4>Выноски</h4>
         <div class="row" style="margin-top:0"><button data-act="autoLd" title="Номера позиций ко всем деталям без выносок; одинаковые звенья подряд — одной выноской">Выноски ко всем деталям</button><button data-act="clearLd">Убрать номерные</button></div>
         <h4>Действия с листом</h4>
@@ -234,7 +262,7 @@
     if (it.type === "leader") {
       const tg = (it.targets || []).map((t) => (t.id ? V.findItem(t.id) : null)).filter(isEl);
       box.innerHTML = `<h3>Выноска</h3>
-        ${tg.length ? posHtml(tg).replace(/Выноска к (выделенным|детали)/, "Ещё одна выноска") : ""}
+        ${tg.length ? posHtml(tg).replace(/Одна выноска к выделенным|Выноска к детали/, "Ещё одна выноска") : ""}
         <h4>Подпись</h4>
         ${field("Свой текст", inp(`type="text" data-lset="text" value="${esc(it.text || "")}" placeholder="вместо номера: ${esc(V.leaderText(Object.assign({}, it, { text: "" })))}"`))}
         ${field("Вторая строка", inp(`type="text" data-lset="text2" value="${esc(it.text2 || "")}" placeholder="например, 10шт"`))}
@@ -255,11 +283,25 @@
       ${field("Направление, °", inp(`type="number" step="15" data-el="dir" value="${f3(it.dir)}"`))}
       ${presets("dir")}
       ${t.dirs === 2 ? field(t.id === "elbow" ? "После поворота, °" : "Ответвление, °", inp(`type="number" step="15" data-el="dir2" value="${f3(it.dir2)}"`)) + presets("dir2") : ""}
-      ${t.L > 0 || it.L > 0 ? field("Длина на листе, мм", inp(`type="number" step="0.5" min="0.5" data-el="L" value="${f3(it.L)}"`)) : ""}
-      ${t.dirs === 2 ? field("Длина ветки, мм", inp(`type="number" step="0.5" min="0.5" data-el="L2" value="${f3(it.L2)}"`)) : ""}
+      ${t.L > 0 ? `<p class="note">Длина на листе — из шаблона: ${f3(t.L)} мм${t.dirs === 2 ? `, ветка ${f3(t.L2 || 0)} мм` : ""}. Другая длина — другой шаблон (кнопка ниже).</p>` : ""}
+      ${it.L !== undefined || it.L2 !== undefined ? `<p class="note">У этой детали своя длина ${f3(V.lenOf(it, t))} мм (старая схема). <button data-act="lenReset">Как в шаблоне</button></p>` : ""}
       ${field("Засечки", `<select data-el="tick"><option value="auto">авто</option>${[0, 30, 90, 150].map((a) => `<option value="${a}"${String(it.tick) === String(a) ? " selected" : ""}>${a}°</option>`).join("")}</select>`)}
       <div class="row">${t.chain ? `<button data-act="repeat">Размножить…</button>` : ""}<button data-act="dup">Дублировать</button><button class="danger" data-act="del">Удалить</button></div>
-      <div class="row" id="repeatRow" hidden>${inp('type="number" id="repN" min="1" max="99" value="4" style="width:80px"')}<button data-act="repeatGo">Добавить звеньев</button></div>`;
+      <div class="row" id="repeatRow" hidden>${inp('type="number" id="repN" min="1" max="99" value="4" style="width:80px"')}<button data-act="repeatGo">Добавить звеньев</button></div>
+      <h4>Шаблон</h4>
+      <p class="note">Измените параметры выше и сохраните деталь как шаблон — он появится в палитре «${esc(t.cat || "Мои")}».</p>
+      <div class="row" style="margin-top:0"><button class="accent" data-act="asTpl">Сохранить как шаблон…</button><button data-act="updTpl" title="Записать текущие параметры в шаблон «${esc(t.name)}» как значения по умолчанию">Обновить шаблон</button></div>
+      <div id="asTplForm" hidden>
+        ${field("Название", inp(`type="text" id="asTplName" value="${esc(suggestName(it, t))}"`))}
+        ${t.L > 0 ? field("Длина на листе, мм", inp(`type="number" id="asTplL" step="0.5" min="0.5" value="${f3(V.lenOf(it, t))}"`)) : ""}
+        <div class="row" style="margin-top:4px"><button class="accent" data-act="asTplGo">Сохранить шаблон</button><button data-act="asTplCancel">Отмена</button></div>
+      </div>`;
+  }
+  // имя нового шаблона по умолчанию: «Звено воздуховода 300x300, 650»
+  function suggestName(it, t) {
+    const p = it.params || {};
+    const parts = [p.size, p.size2 ? "→ " + p.size2 : "", p.len && t.spec && t.spec.area === "duct" ? p.len : "", p.angle ? p.angle + "°" : "", p.mark && t.id !== "duct" ? "" : ""].filter(Boolean);
+    return (t.name.replace(/\s*\(.*\)$/, "") + " " + parts.join(", ")).trim();
   }
 
   // ---------- спецификация ----------
@@ -268,14 +310,22 @@
     const view = V.specView(specSheetId());
     const st = V.scheme.settings;
     const scopeName = ui.specScope === "sheet" ? `лист «${V.sheet().name}»` : "вся схема";
+    const std = V.specMode() === "std";
     $("#specTitle").textContent = `Спецификация — ${view.rows.length} поз., ${view.count} дет., ${String(view.total).replace(".", ",")} м²`;
     $("#specScope").value = ui.specScope || "";
+    $("#specMode").value = V.specMode();
     const n = (x) => (x === null || x === undefined ? "—" : String(x).replace(".", ","));
     ui.specRowsView = view.rows;
-    if (!view.rows.length) { $("#specBody").innerHTML = `<p class="empty" style="padding:8px 12px">Пока пусто — поставьте детали на ${ui.specScope === "sheet" ? "этот лист" : "лист"}.</p>`; return; }
-    const els = ui.specScope === "sheet" ? V.sheet().items.filter(isEl) : V.scheme.sheets.flatMap((s) => s.items.filter(isEl));
-    const cnt = V.countByName(els);
-    $("#specBody").innerHTML = `<div class="chips"><span>${esc(scopeName)}: <b>${cnt.all} дет.</b></span>${cnt.list.map(([nm, k]) => `<span>${esc(nm)} <b>${k}</b></span>`).join("")}</div>
+    ui.specMissing = view.missing || [];
+    const miss = ui.specMissing.length
+      ? `<div class="miss">Без номерной выноски: <b>${ui.specMissing.length} дет.</b> — в стандартном расчёте не учтены. <span class="link" data-sact="showMiss">Показать</span> <span class="link" data-sact="ldMiss">Поставить им выноски</span></div>`
+      : "";
+    if (!view.rows.length) {
+      $("#specBody").innerHTML = miss + `<p class="empty" style="padding:8px 12px">${std ? "Пока нет номерных выносок — позиции считаются по ним. Поставьте выноски или переключитесь на «Расширенный»." : `Пока пусто — поставьте детали на ${ui.specScope === "sheet" ? "этот лист" : "лист"}.`}</p>`;
+      return;
+    }
+    const byName = V.rowsByName(view.rows);
+    $("#specBody").innerHTML = miss + `<div class="chips"><span>${esc(scopeName)}, ${std ? "по выноскам" : "по деталям"}: <b>${view.count} дет.</b></span>${byName.map(([nm, k]) => `<span>${esc(nm)} <b>${k}</b></span>`).join("")}</div>
       <table class="st"><thead><tr><th>№</th><th>Наименование</th><th>Размеры</th><th>Длина, мм</th><th>Сталь</th><th>мм</th><th>Фланец</th><th>Кол-во</th><th>Площ. ед., м²</th><th>Общая, м²</th><th>Примечание</th></tr></thead><tbody>${view.rows.map((r, i) => `<tr data-row="${i}"${r.dup ? ' class="dup"' : ""} title="Щелчок — выделить детали этой позиции"><td class="n">${esc(r.num)}${r.manual ? '<span class="hand" title="Номер задан вручную">✎</span>' : ""}</td><td>${esc(r.name)}</td><td>${esc(r.size)}</td><td class="n">${esc(r.len)}</td><td>${esc(st.steel)}</td><td>${esc(st.mm)}</td><td>${esc(st.flange)}</td><td class="n">${r.qty}</td><td class="n">${n(r.unit)}</td><td class="n">${n(r.total)}</td><td>${esc(r.note || "")}</td></tr>`).join("")}<tr class="tot"><td></td><td colspan="6">Итого</td><td class="n">${view.count}</td><td></td><td class="n">${n(view.total)}</td><td></td></tr></tbody></table>`;
   }
 
@@ -342,12 +392,10 @@
     } else if (ui.phase === 1) {
       const v = [p[0] - ui.start[0], p[1] - ui.start[1]];
       const len = Math.hypot(v[0], v[1]);
+      // мышь задаёт только направление звена, длина — из шаблона
       let d = ui.dir;
       if (len > 1.2) d = shift ? V.norm(Math.round(V.angOf(v[0], v[1]))) : V.snapAng(V.angOf(v[0], v[1]), 15);
-      const u = V.vec(d);
-      const L = Math.max(1, V.round(v[0] * u[0] + v[1] * u[1], 0.5));
       ui.preview = V.makeEl(t.id, ui.start[0], ui.start[1], d);
-      ui.preview.L = len > 1.2 ? L : t.L;
       ui.curDir = d;
       ui.snapPort = null;
     } else if (ui.phase === 2) {
@@ -524,13 +572,11 @@
       if (d.h === "leader") { it.sx = V.round(p[0], 0.5); it.sy = V.round(p[1], 0.5); }
       else {
         const t = V.tpl(it.tpl);
-        const base = d.h === "end" ? [it.x, it.y] : pivotOf(it, t);
+        const base = d.h === "end" ? V.localPoint(it, t, "0") : pivotOf(it, t);
         const v = [p[0] - base[0], p[1] - base[1]];
         if (Math.hypot(v[0], v[1]) > 0.8) {
           const a = e.shiftKey ? V.norm(Math.round(V.angOf(v[0], v[1]))) : V.snapAng(V.angOf(v[0], v[1]), 15);
-          const u = V.vec(a);
-          const L = Math.max(0.5, V.round(v[0] * u[0] + v[1] * u[1], 0.5));
-          if (d.h === "end") { it.dir = a; it.L = L; } else { it.dir2 = a; it.L2 = L; }
+          if (d.h === "end") it.dir = a; else it.dir2 = a;
         }
       }
       V._spec = null;
@@ -683,11 +729,19 @@
       const sh = V.sheet();
       V.edit(() => {
         const k = el.dataset.sheetset;
-        sh[k] = k === "frame" ? el.value === "1" : el.value;
+        sh[k] = k === "frameOn" ? el.value === "1" : el.value;
       });
       if (el.dataset.sheetset === "orient") fit();
       return;
     }
+    if (el.id === "posAll") {
+      ui.posAll = el.checked;
+      const els = posTargets();
+      if ($("#ldBtn")) $("#ldBtn").textContent = ldLabel(els);
+      if ($("#ldNote")) $("#ldNote").textContent = ldNote(els);
+      return;
+    }
+    if (el.id === "asTplName" || el.id === "asTplL" || el.id === "repN") return;
     if (el.dataset.pos !== undefined) {
       setPos(posTargets(), el.value, $("#posAll") && $("#posAll").checked);
       return;
@@ -709,6 +763,9 @@
     }
     if (el.dataset.lset) V.edit(() => { it[el.dataset.lset] = el.dataset.lset === "size" ? Math.max(1.5, +el.value || 5) : el.value; });
     if (el.hasAttribute("data-nospec")) V.edit(() => { it.nospec = el.checked; });
+  });
+  $("#props").addEventListener("keydown", (e) => {
+    if (e.key === "Enter" && (e.target.id === "asTplName" || e.target.id === "asTplL")) { e.preventDefault(); const b = $('#props [data-act="asTplGo"]'); if (b) b.click(); }
   });
   $("#props").addEventListener("click", (e) => {
     const b = e.target.closest("button");
@@ -735,13 +792,50 @@
     }
     if (act === "cnt" && it) V.edit(() => { it.text2 = it.targets.length + "шт"; });
     if (act === "ldSel") {
-      const els = posTargets().filter((x) => V.sheet().items.includes(x));
+      const targets = posTargets();
+      if (ui.posAll !== false) {
+        // каждой такой детали схемы — своя выноска с тем же номером
+        const add = V.leadersEach(withoutLeader(sameEls(targets)));
+        if (!add.length) { V.io.toast("У всех таких деталей уже есть выноски"); return; }
+        V.edit(() => { for (const a of add) a.sheet.items.push(a.leader); });
+        ui.sel = new Set(add.filter((a) => a.sheet === V.sheet()).map((a) => a.leader.id));
+        redraw(); renderProps();
+        const other = add.filter((a) => a.sheet !== V.sheet()).length;
+        V.io.toast(`Выносок: ${add.length}${other ? ` (на других листах: ${other})` : ""} — их можно перетащить`);
+        return;
+      }
+      const els = targets.filter((x) => V.sheet().items.includes(x));
       const ld = V.leaderFor(V.sheet(), els);
       if (!ld) { V.io.toast("Выделите детали на этом листе"); return; }
       V.edit(() => V.sheet().items.push(ld));
       ui.sel = new Set([ld.id]);
       redraw(); renderProps();
       V.io.toast("Выноска поставлена — её можно перетащить");
+    }
+    if (act === "lenReset" && it) V.edit(() => { delete it.L; delete it.L2; });
+    if (act === "asTpl") { $("#asTplForm").hidden = false; $("#asTplName").focus(); $("#asTplName").select(); }
+    if (act === "asTplCancel") $("#asTplForm").hidden = true;
+    if (act === "asTplGo" && it) {
+      const name = $("#asTplName").value.trim();
+      if (!name) { $("#asTplName").focus(); return; }
+      const L = $("#asTplL") ? +$("#asTplL").value : undefined;
+      const id = V.templateFromEl(it, name, L);
+      // деталь становится экземпляром нового шаблона
+      V.edit(() => { it.tpl = id; delete it.L; delete it.L2; });
+      renderPalette();
+      V.io.toast(`Шаблон «${name}» добавлен в палитру`);
+      const b = document.querySelector(`#palList [data-tpl="${CSS.escape(id)}"]`);
+      if (b) { b.scrollIntoView({ block: "nearest" }); b.classList.add("on"); setTimeout(() => b.classList.remove("on"), 1500); }
+    }
+    if (act === "updTpl" && it) {
+      const t = V.tpl(it.tpl);
+      if (!window.confirm(`Записать параметры этой детали в шаблон «${t.name}» как значения по умолчанию? Уже стоящие детали не изменятся.`)) return;
+      const c = V.prepTpl(t);
+      delete c.builtin; delete c.modified; delete c.hidden;
+      c.params = (t.params || []).map((p) => Object.assign({}, p, { def: it.params[p.k] !== undefined ? it.params[p.k] : p.def }));
+      V.putTemplate(c);
+      renderPalette();
+      V.io.toast(`Шаблон «${t.name}» обновлён`);
     }
     if (act === "posReset") setPos(posTargets(), "", $("#posAll") && $("#posAll").checked);
     if (act === "posResetAll") {
@@ -811,7 +905,28 @@
   }
   $("#specToggle").onclick = () => setSpecOpen($("#specPanel").classList.contains("collapsed"));
   if (V.store.get("vsb.specOpen") === "1") setSpecOpen(true);
+  $("#specMode").addEventListener("change", (e) => {
+    const v = e.target.value === "ext" ? "ext" : "std";
+    V.edit(() => { V.scheme.settings.specMode = v; });
+    V.io.toast(v === "std" ? "Стандартный расчёт: позиции и количество — по выноскам" : "Расширенный расчёт: все нарисованные детали");
+  });
   $("#specBody").addEventListener("click", (e) => {
+    const sa = e.target.closest("[data-sact]");
+    if (sa) {
+      const miss = ui.specMissing || [];
+      if (sa.dataset.sact === "showMiss" && miss.length) {
+        if (!miss.some((m) => V.sheet().items.includes(m))) { const si = V.scheme.sheets.findIndex((sh) => sh.items.includes(miss[0])); if (si >= 0) setSheet(si); }
+        setTool("select");
+        ui.sel = new Set(miss.filter((m) => V.sheet().items.includes(m)).map((m) => m.id));
+        redraw(); renderProps();
+      }
+      if (sa.dataset.sact === "ldMiss" && miss.length) {
+        const add = V.leadersEach(miss);
+        V.edit(() => { for (const a of add) a.sheet.items.push(a.leader); });
+        V.io.toast(`Поставлено выносок: ${add.length}`);
+      }
+      return;
+    }
     const tr = e.target.closest("tr[data-row]");
     if (!tr || !ui.specRowsView) return;
     const row = ui.specRowsView[+tr.dataset.row];
@@ -872,7 +987,7 @@
   });
   $("#bAddSheet").onclick = () => {
     const cur = V.sheet();
-    const sh = { id: V.uid(), name: "Лист " + (V.scheme.sheets.length + 1), orient: cur.orient || "P", frame: true, items: [] };
+    const sh = { id: V.uid(), name: "Лист " + (V.scheme.sheets.length + 1), orient: cur.orient || "P", items: [] };
     V.edit(() => V.scheme.sheets.push(sh));
     setSheet(V.scheme.sheets.length - 1);
   };

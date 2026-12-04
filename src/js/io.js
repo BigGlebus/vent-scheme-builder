@@ -167,7 +167,7 @@
         if (al) put(72, al, 11, s.at[0], 21, Y(s.at[1]), 31, 0);
       }
     };
-    if (sheet.frame) {
+    if (sheet.frameOn) {
       const f = V.FRAME;
       const r = [[f.left, f.top], [W - f.right, f.top], [W - f.right, H - f.bottom], [f.left, H - f.bottom], [f.left, f.top]];
       for (let i = 1; i < r.length; i++) line(r[i - 1], r[i], "RAMKA");

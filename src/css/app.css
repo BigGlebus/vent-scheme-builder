@@ -174,3 +174,13 @@ ul.cnt b { font-variant-numeric: tabular-nums; }
 .ctx { position: fixed; z-index: 60; right: auto; min-width: 220px; width: max-content; }
 .ctx-title { font-size: 13px; color: var(--mute); padding: 4px 10px 6px; border-bottom: 1px solid var(--line); margin-bottom: 4px; }
 .tl-list .hid { opacity: .75; }
+
+/* начало детали в редакторе шаблонов */
+.origin-row { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin: 8px 0; padding: 8px 10px; background: #fff4f2; border: 1px solid #f3c7bf; border-radius: 8px; }
+.origin-row input { width: 220px; font-family: Consolas, monospace; }
+.origin-row .note { margin: 0; }
+.tl-prev circle.cand { fill: #b9c0c8; stroke: #fff; stroke-width: 0.25; cursor: pointer; }
+.tl-prev circle.cand:hover { fill: #c0392b; }
+details.syntax p.hl { background: #fff4f2; border-left: 3px solid #c0392b; padding: 6px 8px; border-radius: 4px; }
+.miss { padding: 6px 12px; background: #fff7e6; border-bottom: 1px solid #f5d9a8; font-size: 13px; }
+.miss .link { margin-left: 8px; }

@@ -122,6 +122,77 @@ console.log("Выноска к выделенным:");
   ok(ld && ld.targets.length === 3 && isFinite(ld.sx), `выноска к 3 звеньям, полка в (${ld && ld.sx}; ${ld && ld.sy})`);
 }
 
+console.log("Ромб на трассе и начало детали:");
+{
+  const t = V.lib.damper;
+  for (const dir of [0, 30]) {
+    const el = V.makeEl("damper", 100, 100, dir);
+    const g = V.geomOf(el);
+    const pa = g.ports.find((p) => p.id === "a").p, pb = g.ports.find((p) => p.id === "b").p;
+    const poly = g.shapes.find((s) => s.t === "poly").pts;
+    const midA = [(poly[0][0] + poly[1][0]) / 2, (poly[0][1] + poly[1][1]) / 2];
+    const midB = [(poly[2][0] + poly[3][0]) / 2, (poly[2][1] + poly[3][1]) / 2];
+    ok(V.dist(pa, [100, 100]) < 1e-6 && V.dist(pa, midA) < 1e-6 && V.dist(pb, midB) < 1e-6, `трасса ${dir}°: начало и порт a — середина входной стороны, порт b — середина противоположной`);
+  }
+  // своё начало детали: точка шаблона становится точкой постановки
+  const moved = Object.assign(V.prepTpl(t), { id: "damper-o", origin: "(-2*v + 2*v)/2 + L*u" });
+  const el = V.makeElFrom(moved, 50, 50, 0);
+  const pb = V.geometry(el, moved).ports.find((p) => p.id === "b").p;
+  ok(V.dist(pb, [50, 50]) < 1e-6, "поле «Начало детали» переносит точку постановки (в порт b)");
+}
+
+console.log("Длина из шаблона и шаблон из детали:");
+{
+  const el = V.makeEl("duct", 0, 0, 0);
+  ok(el.L === undefined && V.lenOf(el, V.lib.duct) === V.lib.duct.L, "новое звено берёт длину из шаблона (" + V.lib.duct.L + " мм)");
+  ok(V.lib["duct-short"] && V.lib["duct-short"].L < V.lib.duct.L, "есть короткое звено «св.фл.» своим шаблоном");
+  el.params.size = "300x300"; el.params.len = "650";
+  const id = V.templateFromEl(el, "Звено 300x300", 8);
+  const nt = V.lib[id];
+  ok(nt && nt.name === "Звено 300x300" && nt.L === 8 && nt.params.find((p) => p.k === "size").def === "300x300" && nt.params.find((p) => p.k === "len").def === "650", "«Сохранить как шаблон»: новый шаблон с параметрами детали и своей длиной");
+  V.purgeTemplate(id);
+}
+
+console.log("Режимы спецификации:");
+{
+  V._spec = null;
+  const sh = V.scheme.sheets[0];
+  const ext = V.specView(null, "ext"), std = V.specView(null, "std");
+  ok(V.specMode() === "std", "по умолчанию — стандартный расчёт");
+  ok(std.count === ext.count && std.missing.length === 0, `пример: у всех деталей выноски — стандартный ${std.count} = расширенный ${ext.count}`);
+  // выноска «10шт» на звеньях с разрывом считает 10, даже если нарисовано меньше
+  const ld = sh.items.find((i) => i.type === "leader" && !i.text && i.targets.length >= 2);
+  const num = V.spec().byEl.get(ld.targets[0].id);
+  const before = std.rows.find((r) => r.num === num).qty;
+  const save2 = ld.text2;
+  ld.text2 = "10шт";
+  V._spec = null;
+  const after = V.specView(null, "std").rows.find((r) => r.num === num).qty;
+  ok(after === before - ld.targets.length + 10, `«10шт» на выноске: позиция ${num} — ${before} → ${after} шт`);
+  ld.text2 = save2;
+  // деталь без выноски в стандартном расчёте не учтена и попадает в список «без выноски»
+  const lone = sh.items.find((i) => i.type === "leader" && !i.text && i.targets.length === 1);
+  sh.items.splice(sh.items.indexOf(lone), 1);
+  V._spec = null;
+  const std2 = V.specView(null, "std");
+  ok(std2.missing.length === 1 && std2.count === std.count - 1, `деталь без выноски: не учтена (${std2.count} шт), в списке «без выноски»: ${std2.missing.length}`);
+  // «выноски каждой детали»: ставится только недостающая
+  const add = V.leadersEach(std2.missing);
+  ok(add.length === 1 && add[0].leader.targets[0].id === std2.missing[0].id, "«Выноски ко всем таким деталям» добавляют только недостающие");
+  sh.items.push(add[0].leader);
+  V._spec = null;
+  ok(V.specView(null, "std").count === std.count, "после этого стандартный расчёт снова полный");
+  // каждой одинаковой детали — своя выноска с одним номером
+  const sameDucts = V.scheme.sheets.flatMap((s) => s.items).filter((i) => i.tpl === "duct" && i.params.size === "1400x400");
+  for (const s2 of V.scheme.sheets) s2.items = s2.items.filter((i) => !(i.type === "leader" && i.targets.some((t) => sameDucts.some((d) => d.id === t.id))));
+  V._spec = null;
+  const each = V.leadersEach(sameDucts);
+  const nums = new Set(each.map((a) => V.leaderText(a.leader)));
+  ok(each.length === sameDucts.length && nums.size === 1, `одинаковым звеньям — по своей выноске (${each.length} шт) с одним номером ${[...nums][0]}`);
+  for (const a of each) a.sheet.items.push(a.leader);
+  V._spec = null;
+}
+
 console.log("Отрисовка:");
 let resvg = null;
 try { resvg = createRequire(path.join(process.env.RESVG_DIR || root, "x.js"))("@resvg/resvg-js"); } catch (e) { /* без PNG */ }

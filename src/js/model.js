@@ -60,7 +60,7 @@
     v: 1,
     title: "Новая схема",
     settings: { steel: "Оцинк.", mm: "0,8", flange: "шина 20", std: 1250 },
-    sheets: [{ id: V.uid(), name: "Лист 1", orient: "P", frame: true, items: [] }],
+    sheets: [{ id: V.uid(), name: "Лист 1", orient: "P", items: [] }],
     cur: 0,
   });
   V.scheme = null;
@@ -104,7 +104,8 @@
   V.setScheme = function (s, keepHistory) {
     V.scheme = s;
     if (!s.settings) s.settings = V.newScheme().settings;
-    for (const sh of s.sheets) { if (!sh.orient) sh.orient = "P"; if (sh.frame === undefined) sh.frame = true; }
+    // рамка листа по умолчанию выключена (frameOn); старый признак frame больше не используется
+    for (const sh of s.sheets) { if (!sh.orient) sh.orient = "P"; delete sh.frame; }
     if (!keepHistory) V.hist = { undo: [], redo: [] };
     V.changed({ history: true });
   };
@@ -115,8 +116,9 @@
   // ---------- элементы ----------
   V.makeEl = (tplId, x, y, dir, extra) => V.makeElFrom(V.tpl(tplId), x, y, dir, extra);
   V.makeElFrom = function (t, x, y, dir, extra) {
-    const el = { id: V.uid(), type: "el", tpl: t.id, x: V.round(x, 0.05), y: V.round(y, 0.05), dir: V.norm(dir === undefined ? (t.dir || 0) : dir), L: t.L, params: {} };
-    if (t.dirs === 2) { el.dir2 = V.norm(el.dir + 90); el.L2 = t.L2; }
+    // длина на листе не хранится в детали — берётся из шаблона (разные длины = разные шаблоны)
+    const el = { id: V.uid(), type: "el", tpl: t.id, x: V.round(x, 0.05), y: V.round(y, 0.05), dir: V.norm(dir === undefined ? (t.dir || 0) : dir), params: {} };
+    if (t.dirs === 2) el.dir2 = V.norm(el.dir + 90);
     for (const p of t.params || []) el.params[p.k] = p.def;
     return Object.assign(el, extra || {});
   };
@@ -266,15 +268,73 @@
     return V._spec;
   };
 
-  // Вид спецификации: вся схема или один лист (номера позиций — общие для схемы)
-  V.specView = function (sheetId) {
+  // Режим расчёта спецификации: std — стандартный (по выноскам), ext — расширенный (по нарисованным деталям)
+  V.SPEC_MODES = { std: "Стандартный — по выноскам", ext: "Расширенный — по деталям на схеме" };
+  V.specMode = () => (V.scheme && V.scheme.settings && V.scheme.settings.specMode === "ext" ? "ext" : "std");
+
+  // Стандартный расчёт: позиция = номер на выноске, количество = все детали этой выноски.
+  // «Nшт» во второй строке выноски — N деталей (часть может быть скрыта разрывом);
+  // без неё — детали, к которым ведёт выноска. Деталь под несколькими выносками считается один раз.
+  // Детали без номерной выноски в расчёт не входят — они возвращаются в missing.
+  V.specByLeaders = function (sheetId) {
     const sp = V.spec();
-    if (!sheetId) return { rows: sp.rows, total: sp.total, count: sp.count };
+    const rows = new Map();
+    const covered = new Set();
+    for (const sh of V.scheme.sheets) {
+      if (sheetId && sh.id !== sheetId) continue;
+      for (const ld of sh.items) {
+        if (ld.type !== "leader") continue;
+        // выноска со своей надписью («на кровлю», «от В1а») — не номерная; своё число в надписи — номер
+        const own = String(ld.text || "").trim();
+        if (own && !/^\d+$/.test(own)) continue;
+        const els = (ld.targets || []).filter((t) => t.id).map((t) => V.findItem(t.id)).filter((e) => e && e.type === "el" && sp.rowOf.has(e.id));
+        if (!els.length) continue;
+        const byNum = new Map();
+        for (const el of els) { const k = own || String(sp.byEl.get(el.id)); if (!byNum.has(k)) byNum.set(k, []); byNum.get(k).push(el); }
+        const m = /^(\d+)\s*шт/i.exec(String(ld.text2 || "").trim());
+        for (const [k, list] of byNum) {
+          const base = sp.rowOf.get(list[0].id);
+          if (!rows.has(k)) rows.set(k, Object.assign({}, base, { num: /^\d+$/.test(k) ? +k : k, qty: 0, declared: 0, ids: [], leaders: 0, set: new Set() }));
+          const r = rows.get(k);
+          r.leaders++;
+          if (m && byNum.size === 1) r.declared += +m[1];
+          else for (const el of list) r.set.add(el.id);
+          for (const el of list) { if (!r.ids.includes(el.id)) r.ids.push(el.id); covered.add(el.id); }
+        }
+      }
+    }
+    const out = [...rows.values()].map((r) => {
+      const qty = r.declared + r.set.size;
+      const row = Object.assign({}, r, { qty, total: r.unit === null ? null : V.round2(r.unit * qty) });
+      delete row.set;
+      return row;
+    });
+    out.sort((a, b) => numVal(a.num) - numVal(b.num) || String(a.num).localeCompare(String(b.num)));
+    const missing = [];
+    for (const sh of V.scheme.sheets) {
+      if (sheetId && sh.id !== sheetId) continue;
+      for (const el of sh.items) if (el.type === "el" && sp.rowOf.has(el.id) && !covered.has(el.id)) missing.push(el);
+    }
+    return { rows: out, total: V.round2(out.reduce((s, r) => s + (r.total || 0), 0)), count: out.reduce((s, r) => s + r.qty, 0), missing };
+  };
+
+  // Вид спецификации в текущем режиме: вся схема или один лист (номера позиций — общие для схемы)
+  V.specView = function (sheetId, mode) {
+    if ((mode || V.specMode()) === "std") return V.specByLeaders(sheetId);
+    const sp = V.spec();
+    if (!sheetId) return { rows: sp.rows, total: sp.total, count: sp.count, missing: [] };
     const rows = sp.rows.filter((r) => r.bySheet[sheetId]).map((r) => {
       const qty = r.bySheet[sheetId];
       return Object.assign({}, r, { qty, total: r.unit === null ? null : V.round2(r.unit * qty) });
     });
-    return { rows, total: V.round2(rows.reduce((s, r) => s + (r.total || 0), 0)), count: rows.reduce((s, r) => s + r.qty, 0) };
+    return { rows, total: V.round2(rows.reduce((s, r) => s + (r.total || 0), 0)), count: rows.reduce((s, r) => s + r.qty, 0), missing: [] };
+  };
+
+  // Сводка строк спецификации по наименованию (для строки «чипов» над таблицей)
+  V.rowsByName = function (rows) {
+    const m = new Map();
+    for (const r of rows) m.set(r.name, (m.get(r.name) || 0) + r.qty);
+    return [...m.entries()].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]));
   };
 
   // Подсчёт деталей по наименованию (без размеров): для сводки и выделения
@@ -400,6 +460,38 @@
     const nums = new Set(targets.map((t) => String(sp.byEl.get(t.id))));
     const text2 = targets.length > 1 && nums.size === 1 ? targets.length + "шт" : "";
     return placeLeader(sheet, obstacles(sheet), { id: V.uid(), type: "leader", targets, sx: 0, sy: 0, size: 5, text: "", text2, side: "auto" });
+  };
+
+  // Каждой детали — своя выноска (один и тот же номер у одинаковых деталей, как «5» в ДВ1а).
+  // Детали, у которых уже есть номерная выноска, пропускаются. Возвращает [{sheet, leader}].
+  V.leadersEach = function (els) {
+    const out = [];
+    for (const sh of V.scheme.sheets) {
+      const have = new Set();
+      for (const it of sh.items) if (it.type === "leader" && !it.text) for (const t of it.targets) if (t.id) have.add(t.id);
+      const mine = els.filter((e) => e.type === "el" && sh.items.includes(e) && !have.has(e.id));
+      if (!mine.length) continue;
+      const obs = obstacles(sh);
+      for (const el of mine) out.push({ sheet: sh, leader: placeLeader(sh, obs, { id: V.uid(), type: "leader", targets: [{ id: el.id, t: 0.5 }], sx: 0, sy: 0, size: 5, text: "", text2: "", side: "auto" }) });
+    }
+    return out;
+  };
+
+  // Деталь с её параметрами → новый шаблон (длина на листе — своя у шаблона)
+  V.templateFromEl = function (el, name, L) {
+    const base = V.tpl(el.tpl);
+    const t = V.prepTpl(base);
+    delete t.builtin; delete t.modified; delete t.hidden;
+    let id = base.id.replace(/-[a-z0-9]{4}$/, "") + "-" + V.uid().slice(0, 4);
+    while (V.lib[id]) id = base.id + "-" + V.uid().slice(0, 4);
+    t.id = id;
+    t.name = name || base.name;
+    t.params = (base.params || []).map((p) => Object.assign({}, p, { def: el.params && el.params[p.k] !== undefined ? el.params[p.k] : p.def }));
+    if (L !== undefined && L !== null && isFinite(+L) && +L > 0) t.L = +L;
+    else if (el.L !== undefined) t.L = +el.L;
+    if (el.L2 !== undefined) t.L2 = +el.L2;
+    V.putTemplate(t);
+    return id;
   };
 
   // геометрия выноски: полка, текст, линии к целям

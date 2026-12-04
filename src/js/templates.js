@@ -18,6 +18,18 @@
       ].join("\n"),
     },
     {
+      id: "duct-short", name: "Звено св.фл. (короткое)", cat: "Трасса", dirs: 1, L: 7, chain: true,
+      params: [size(), { k: "len", label: "Длина, мм", def: "650" }],
+      spec: { on: true, name: "Воздуховод", area: "duct", std: 1250 },
+      dsl: [
+        "line 0 ; L*u duct",
+        "tick 0",
+        "tick L*u",
+        "port a 0 -u",
+        "port b L*u u",
+      ].join("\n"),
+    },
+    {
       id: "riser", name: "Стояк (Т на конце)", cat: "Трасса", dirs: 1, L: 6, dir: 90,
       params: [size(), { k: "len", label: "Длина, мм", def: "1250" }],
       spec: { on: true, name: "Воздуховод", area: "duct", std: 1250 },
@@ -122,12 +134,15 @@
       ].join("\n"),
     },
     {
-      id: "damper", name: "Клапан (ромб)", cat: "Арматура", dirs: 1, L: 4,
+      id: "damper", name: "Клапан (ромб на трассе)", cat: "Арматура", dirs: 1, L: 4, chain: true,
       params: [{ k: "mark", label: "Марка", def: "Сигмавент-120-НЗ(КЛ)" }, size("700x300")],
       spec: { on: true, name: "{mark}", area: "none" },
       dsl: [
-        "poly 0 ; 4*x ; 4*x+4*y ; 4*y duct fill=black",
+        "# ромб стоит на трассе: вход посередине одной стороны, выход — посередине противоположной.",
+        "# Стороны идут вдоль трассы (u) и вдоль засечки (v): на трассе 30° — горизонталь и 30°, как в ДВ1а",
+        "poly -2*v ; 2*v ; L*u+2*v ; L*u-2*v duct fill=black",
         "port a 0 -u",
+        "port b L*u u",
       ].join("\n"),
     },
     {

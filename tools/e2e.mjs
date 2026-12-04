@@ -59,8 +59,9 @@ await move(90, 89.6); // поворот на 60° — звено под угло
 await click(90, 89.6);
 await page.keyboard.press("Escape");
 let items = await page.evaluate(() => VSB.sheet().items.map((i) => ({ tpl: i.tpl, x: i.x, y: i.y, dir: i.dir, L: i.L })));
-ok(items.length === 3 && items.every((i) => i.tpl === "duct"), "цепочка из 3 звеньев: " + JSON.stringify(items.map((i) => [i.x, i.y, i.dir, i.L])));
-ok(Math.abs(items[1].x - (items[0].x + items[0].L)) < 0.01, "второе звено стыкуется с концом первого");
+const tplL = await page.evaluate(() => VSB.lib.duct.L);
+ok(items.length === 3 && items.every((i) => i.tpl === "duct" && i.L === undefined), "цепочка из 3 звеньев, длина у всех из шаблона: " + JSON.stringify(items.map((i) => [i.x, i.y, i.dir])));
+ok(Math.abs(items[1].x - (items[0].x + tplL)) < 0.01 && items[2].dir === 60, "второе звено стыкуется с концом первого, третье повёрнуто мышью на 60°, длина не меняется");
 
 // отвод в свободный конец первого звена (в начало цепочки) и направление ветки
 await page.click('[data-tpl="elbow"]');
@@ -189,7 +190,7 @@ ok(await page.evaluate(() => !!document.querySelector('#palList [data-tpl="trans
 const pickIds = await page.evaluate(() => VSB.sheet().items.filter((i) => i.tpl === "duct" && i.params.size === "800x500").slice(0, 2).map((i) => i.id));
 await page.evaluate((ids) => { VSB.ui.sel = new Set(ids); VSB.editorApi.redraw(); VSB.editorApi.refreshAll(); }, pickIds);
 await page.waitForSelector("#props input[data-pos]");
-await page.$eval("#posAll", (c) => { c.checked = false; });
+await page.$eval("#posAll", (c) => { c.checked = false; c.dispatchEvent(new Event("change", { bubbles: true })); });
 await page.$eval("#props input[data-pos]", (el) => { el.value = "25"; el.dispatchEvent(new Event("change", { bubbles: true })); });
 const num25 = await page.evaluate((ids) => { const sp = VSB.spec(); const r = sp.rows.find((x) => x.num === 25); return [r && r.qty, ids.map((id) => sp.byEl.get(id))]; }, pickIds);
 ok(num25[0] === 2 && num25[1].every((n) => n === 25), "двум выделенным звеньям присвоен №25: " + JSON.stringify(num25));
@@ -207,8 +208,8 @@ ok(via.every((n) => n === 26), "номер, вписанный в выноске
 // 3) подсчёт деталей
 await page.keyboard.press("Escape");
 await page.keyboard.press("Escape");
-const counts = await page.evaluate(() => [VSB.spec().count, VSB.specView(VSB.sheet().id).count, document.querySelector("#props").textContent]);
-ok(counts[2].includes(`Во всей схеме: ${counts[0]}`) && counts[2].includes(`на этом листе: ${counts[1]}`), `подсчёт в панели: схема ${counts[0]}, лист ${counts[1]}`);
+const counts = await page.evaluate(() => [VSB.specView(null).count, VSB.specView(VSB.sheet().id).count, document.querySelector("#props").textContent.replace(/s+/g, " ")]);
+ok(counts[2].includes(`во всей схеме ${counts[0]} шт`) && counts[2].includes(`на этом листе ${counts[1]} шт`), `подсчёт в панели: схема ${counts[0]}, лист ${counts[1]}`);
 await page.click("#specToggle");
 const titleAll = await page.$eval("#specTitle", (e) => e.textContent);
 await page.select("#specScope", "sheet");
@@ -216,6 +217,71 @@ const titleSheet = await page.$eval("#specTitle", (e) => e.textContent);
 const chips = await page.$$eval("#specBody .chips span", (s) => s.length);
 ok(titleAll.includes(`${counts[0]} дет.`) && titleSheet.includes(`${counts[1]} дет.`) && chips > 2, `спецификация: «${titleAll}» → по листу «${titleSheet}», разбивка ${chips - 1} видов`);
 await page.select("#specScope", "");
+
+// 4) каждой одинаковой детали — своя выноска (галочка «и всем таким же»)
+await page.click('[data-sheet="0"]');
+await page.keyboard.press("Escape");
+const sameIds = await page.evaluate(() => {
+  const ids = VSB.scheme.sheets.flatMap((s) => s.items).filter((i) => i.tpl === "duct" && i.params.size === "1400x400").map((i) => i.id);
+  for (const s of VSB.scheme.sheets) s.items = s.items.filter((i) => !(i.type === "leader" && i.targets.some((t) => ids.includes(t.id))));
+  VSB.changed();
+  VSB.ui.sel = new Set([ids[0]]);
+  VSB.editorApi.refreshAll();
+  return ids;
+});
+await page.waitForSelector("#posAll");
+await page.$eval("#posAll", (c) => { c.checked = true; c.dispatchEvent(new Event("change", { bubbles: true })); });
+const btnTxt = await page.$eval("#ldBtn", (b) => b.textContent);
+await page.click("#ldBtn");
+const each = await page.evaluate((ids) => {
+  const lds = VSB.scheme.sheets.flatMap((s) => s.items).filter((l) => l.type === "leader" && l.targets.some((t) => ids.includes(t.id)));
+  return [lds.length, lds.every((l) => l.targets.length === 1), [...new Set(lds.map((l) => VSB.leaderText(l)))]];
+}, sameIds);
+ok(each[0] === sameIds.length && each[1] && each[2].length === 1, `«${btnTxt}»: ${each[0]} выносок по одной детали, номер ${each[2]}`);
+
+// 5) режимы спецификации
+await page.keyboard.press("Escape");
+const modeStd = await page.evaluate(() => [VSB.specMode(), VSB.specView(null).count]);
+await page.select("#specMode", "ext");
+const modeExt = await page.evaluate(() => [VSB.specMode(), VSB.scheme.settings.specMode]);
+ok(modeStd[0] === "std" && modeExt[0] === "ext", `режим по умолчанию «Стандартный», переключается на «Расширенный»`);
+await page.select("#specMode", "std");
+await page.evaluate(() => { const sh = VSB.sheet(); const l = sh.items.find((i) => i.type === "leader" && !i.text && i.targets.length === 1); sh.items.splice(sh.items.indexOf(l), 1); VSB.changed(); });
+const missTxt = await page.$eval("#specBody", (b) => (b.querySelector(".miss") || {}).textContent || "");
+ok(/Без номерной выноски: 1 дет/.test(missTxt), "стандартный расчёт показывает деталь без выноски");
+await page.click('#specBody [data-sact="ldMiss"]');
+const missAfter = await page.evaluate(() => VSB.specView(null).missing.length);
+ok(missAfter === 0 && (await page.evaluate(() => VSB.specView(null).count)) === modeStd[1], "«Поставить им выноски» — расчёт снова полный");
+
+// 6) «Сохранить как шаблон» из правой панели
+const ductId = await page.evaluate(() => { const d = VSB.sheet().items.find((i) => i.tpl === "duct"); VSB.ui.sel = new Set([d.id]); VSB.editorApi.refreshAll(); return d.id; });
+await page.$eval('#props input[data-param="size"]', (el) => { el.value = "300x300"; el.dispatchEvent(new Event("change", { bubbles: true })); });
+await page.click('#props [data-act="asTpl"]');
+await page.$eval("#asTplName", (el) => { el.value = "Звено 300x300"; });
+await page.$eval("#asTplL", (el) => { el.value = "10"; });
+await page.click('#props [data-act="asTplGo"]');
+const saved = await page.evaluate((id) => { const t = Object.values(VSB.lib).find((x) => x.name === "Звено 300x300"); const el = VSB.findItem(id); return t ? [t.id, t.L, t.params.find((p) => p.k === "size").def, el.tpl === t.id, !!document.querySelector(`#palList [data-tpl="${t.id}"]`)] : null; }, ductId);
+ok(saved && saved[1] === 10 && saved[2] === "300x300" && saved[3] && saved[4], "«Сохранить как шаблон»: " + JSON.stringify(saved));
+
+// 7) начало детали в редакторе шаблонов: щелчок по серой точке
+await page.click("#bTpl");
+await page.click('#tlItems [data-id="damper"]');
+await page.waitForSelector("#tlPrev circle.cand");
+const org0 = await page.$eval("#tlOrigin", (el) => el.value);
+const cand = await page.$$("#tlPrev circle.cand");
+await cand[Math.min(3, cand.length - 1)].click();
+const org1 = await page.$eval("#tlOrigin", (el) => el.value);
+ok(cand.length > 4 && org0 === "0" && org1 !== "0", `начало детали выбирается щелчком: «${org0}» → «${org1}» (точек на эскизе: ${cand.length})`);
+await page.click("#tlClose");
+
+// 8) рамки на листе нет (включается в настройках листа)
+await page.keyboard.press("Escape");
+await page.keyboard.press("Escape");
+const frame0 = await page.evaluate(() => document.querySelectorAll('#lStatic rect[stroke="#000"]').length);
+await page.select('#props select[data-sheetset="frameOn"]', "1");
+const frame1 = await page.evaluate(() => document.querySelectorAll('#lStatic rect[stroke="#000"]').length);
+await page.select('#props select[data-sheetset="frameOn"]', "0");
+ok(frame0 === 0 && frame1 === 1, "рамки по умолчанию нет, включается в настройках листа");
 
 // пример: первый лист со спецификацией
 await page.click('[data-sheet="0"]');
