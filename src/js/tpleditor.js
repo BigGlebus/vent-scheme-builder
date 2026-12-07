@@ -15,7 +15,7 @@
 <code>tick L*u</code> — засечка стыка, <code>axis=x</code> — по другой оси.<br>
 <code>text 2*z "{mark}" size=3.5 anchor=middle</code> — надпись, в фигурных скобках — параметр.<br>
 <code>circle L/2*u r=1</code> — окружность.<br>
-<code>port b L*u u</code> — точка стыковки: имя, точка, направление выхода. Порт <code>b</code> продолжает цепочку.</p>
+<code>port b L*u u</code> — точка стыковки: имя, точка, направление выхода. Порт <code>b</code> продолжает цепочку. <code>size=size2</code> в конце — сечение этого конца берётся из параметра size2 (по умолчанию size): его получит деталь, поставленная сюда.</p>
 <p><code>#</code> — комментарий до конца строки.</p></details>`;
 
   function list() {
@@ -60,9 +60,10 @@
         <label class="chk"><input type="checkbox" data-f="chain"${t.chain ? " checked" : ""}> рисовать цепочкой (как звенья трассы)</label>
         <label class="chk"><input type="checkbox" data-f="stretch.on"${t.stretch ? " checked" : ""}> длина тянется мышью (метка коротких узлов)</label>
         ${t.stretch ? `<div class="stretch-row">
-          ${field("от длины шаблона", `<select data-f="stretch.ref">${Object.values(V.lib).filter((x) => +x.L > 0 && !x.stretch).map((x) => `<option value="${esc(x.id)}"${(t.stretch.ref || "duct") === x.id ? " selected" : ""}>${esc(x.name)} · ${esc(x.L)} мм</option>`).join("")}</select>`)}
-          ${field("не короче", `<input type="text" data-f="stretch.min" value="${esc(fracText(t.stretch.min ?? 1 / 3))}" placeholder="1/3" title="Доля длины выбранного шаблона: 1/3, 0.4 и т.п.">`)}
-          ${field("не длиннее", `<input type="text" data-f="stretch.max" value="${esc(fracText(t.stretch.max ?? 2 / 3))}" placeholder="2/3" title="Доля длины выбранного шаблона">`)}
+          ${field("от длины шаблона", `<select data-f="stretch.ref"><option value=""${absMode(t) ? " selected" : ""}>— любая, в мм листа</option>${Object.values(V.lib).filter((x) => +x.L > 0 && !x.stretch).map((x) => `<option value="${esc(x.id)}"${!absMode(t) && (t.stretch.ref || "duct") === x.id ? " selected" : ""}>${esc(x.name)} · ${esc(x.L)} мм</option>`).join("")}</select>`)}
+          ${absMode(t)
+            ? field("не короче, мм", `<input type="text" data-f="stretch.min" value="${esc(t.stretch.min ?? "")}" placeholder="0.5">`) + field("не длиннее, мм", `<input type="text" data-f="stretch.max" value="${esc(t.stretch.max ?? "")}" placeholder="без ограничения">`)
+            : field("не короче", `<input type="text" data-f="stretch.min" value="${esc(fracText(t.stretch.min ?? 1 / 3))}" placeholder="1/3" title="Доля длины выбранного шаблона: 1/3, 0.4 и т.п.">`) + field("не длиннее", `<input type="text" data-f="stretch.max" value="${esc(fracText(t.stretch.max ?? 2 / 3))}" placeholder="2/3" title="Доля длины выбранного шаблона">`)}
           <p class="note">${stretchText(t)}</p>
         </div>` : ""}
       </div>
@@ -107,13 +108,18 @@
   // доли для растягиваемой длины: «1/3» ⇄ 0.333…
   const fracVal = (v) => { const m = String(v).replace(",", ".").match(/^\s*([\d.]+)\s*\/\s*([\d.]+)\s*$/); const f = m ? +m[1] / +m[2] : +String(v).replace(",", "."); return isFinite(f) ? f : 0; };
   const fracText = (f) => { for (const [n, d] of [[1, 3], [2, 3], [1, 2], [1, 4], [3, 4]]) if (Math.abs(f - n / d) < 1e-6) return `${n}/${d}`; return String(Math.round(f * 1000) / 1000); };
+  const absMode = (t) => t.stretch && (t.stretch.ref === "" || t.stretch.ref === null);
   function stretchText(t) {
     const r = V.stretchRange(t);
-    return r ? `На листе — от ${Math.round(r.min * 10) / 10} до ${Math.round(r.max * 10) / 10} мм. Значение «L на листе» — длина в палитре и до протяжки.` : "";
+    if (!r) return "";
+    const mm = (x) => Math.round(x * 10) / 10;
+    const range = isFinite(r.max) ? `от ${mm(r.min)} до ${mm(r.max)} мм` : `от ${mm(r.min)} мм, без ограничения сверху`;
+    return `На листе — ${range}. Значение «L на листе» — длина в палитре и до протяжки.`;
   }
 
   function readForm() {
     const t = st.cur;
+    let modeSwitched = false; // доли ⇄ мм: старые границы не переносим
     for (const el of $("#tlForm").querySelectorAll("[data-f]")) {
       const k = el.dataset.f;
       let v = el.type === "checkbox" ? el.checked : el.value;
@@ -124,7 +130,17 @@
         const sk = k.slice(8);
         if (sk === "on") { if (v) t.stretch = t.stretch || { ref: "duct", min: 1 / 3, max: 2 / 3 }; else delete t.stretch; continue; }
         if (!t.stretch) continue;
-        if (sk === "min" || sk === "max") { const f = fracVal(v); if (f > 0) t.stretch[sk] = f; continue; }
+        if (sk === "min" || sk === "max") {
+          if (modeSwitched) continue;
+          if (String(v).trim() === "") { delete t.stretch[sk]; continue; }
+          const f = fracVal(v); if (f > 0) t.stretch[sk] = f; continue;
+        }
+        if (sk === "ref") {
+          const was = absMode(t);
+          t.stretch.ref = v;
+          if (was !== absMode(t)) { modeSwitched = true; delete t.stretch.min; delete t.stretch.max; }
+          continue;
+        }
         t.stretch[sk] = v;
         continue;
       }

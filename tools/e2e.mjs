@@ -207,7 +207,7 @@ const oldLeaderTexts = await page.evaluate((ids) => VSB.sheet().items.filter((l)
 ok(oldLeaderTexts.length > 0 && oldLeaderTexts.some((t) => t.includes("25")), "старые выноски этих звеньев показывают новый номер: " + oldLeaderTexts.join(" | "));
 await page.evaluate((ids) => { VSB.ui.sel = new Set(ids); VSB.editorApi.refreshAll(); }, pickIds);
 await page.click('#props [data-act="ldSel"]');
-const newLd = await page.evaluate(() => { const l = VSB.findItem([...VSB.ui.sel][0]); return l && l.type === "leader" ? [VSB.leaderText(l), l.text2, l.targets.length] : null; });
+const newLd = await page.evaluate(() => { const l = VSB.findItem([...VSB.ui.sel][0]); return l && l.type === "leader" ? [VSB.leaderText(l), VSB.leaderText2(l), l.targets.length] : null; });
 ok(newLd && newLd[0] === "25" && newLd[1] === "2шт" && newLd[2] === 2, "«Выноска к выделенным»: " + JSON.stringify(newLd));
 // номер через выноску: выбрать выноску и вписать номер — меняются её детали
 await page.$eval("#props input[data-pos]", (el) => { el.value = "26"; el.dispatchEvent(new Event("change", { bubbles: true })); });
@@ -358,6 +358,87 @@ const afterField = await page.evaluate(() => VSB.findItem([...VSB.ui.sel][0]).L)
 const fieldShown = await page.$eval('#props input[data-el="L"]', (el) => el.value);
 ok(afterHandle === 7 && afterHalf === 6 && afterField === 8 && fieldShown === "8", `ручка → ${afterHandle} мм, кнопка 1/2 → ${afterHalf} мм, ввод 20 → ${afterField} мм (не длиннее 2/3)`);
 await shot("05-stretch");
+await page.keyboard.press("Escape");
+
+// 11) пожелания v0.6 — на чистом листе
+await page.keyboard.press("Escape");
+await page.click("#bAddSheet");
+const palIds = await page.$$eval("#palList [data-tpl]", (bs) => bs.map((b) => b.dataset.tpl));
+ok(!palIds.includes("riser") && !palIds.includes("insert") && !palIds.includes("damper-end") && palIds.includes("damper"), "в палитре нет стояка, короткой вставки и клапана на конце ветки");
+// звено 900x500
+await page.click('#palList [data-tpl="duct"]');
+await page.click('#props input[data-pp="size"]', { clickCount: 3 });
+await page.keyboard.type("900x500");
+await click(40, 100); await move(52, 100); await click(52, 100);
+await page.keyboard.press("Escape"); await page.keyboard.press("Escape");
+const items11 = () => page.evaluate(() => VSB.sheet().items.map((i) => ({ id: i.id, tpl: i.tpl, size: i.params.size, size2: i.params.size2, x: Math.round(i.x * 10) / 10, y: Math.round(i.y * 10) / 10, dir: i.dir, dir2: i.dir2, L: i.L })));
+const clickPlus = async (id, port) => {
+  const c = await page.$eval(`#cv [data-plus="${id}|${port}"] circle`, (n) => { const r = n.getBoundingClientRect(); return [r.x + r.width / 2, r.y + r.height / 2]; });
+  await page.mouse.move(c[0], c[1]); await page.mouse.click(c[0], c[1]);
+  await page.waitForSelector(".plusmenu:not([hidden])");
+};
+let it11 = await items11();
+const plusCount = await page.$$eval("#cv [data-plus]", (n) => n.length);
+await clickPlus(it11[0].id, "b");
+const menuTitle = await page.$eval(".plusmenu .ctx-title", (n) => n.textContent);
+await page.click('.plusmenu [data-pt="duct"]');
+it11 = await items11();
+const selNew = await page.evaluate(() => [...VSB.ui.sel][0]);
+ok(plusCount === 2 && menuTitle.includes("900x500") && it11.length === 2 && it11[1].tpl === "duct" && it11[1].size === "900x500" && it11[1].x === 52 && selNew === it11[1].id,
+  `«+» на конце: меню «${menuTitle}», новое звено ${it11[1] && it11[1].size} встало к концу и выделено`);
+// «+» → отвод: направление поворота мышью, сечение от конца
+await clickPlus(it11[1].id, "b");
+await page.click('.plusmenu [data-pt="elbow"]');
+await move(68, 92); await click(68, 92);
+it11 = await items11();
+const elb = it11[2];
+const tool11 = await page.evaluate(() => VSB.ui.tool);
+ok(elb && elb.tpl === "elbow" && elb.size === "900x500" && elb.dir === 0 && elb.dir2 === 90 && tool11 === "select", `«+» → отвод 900x500, поворот вверх (${elb && elb.dir2}°), снова режим выбора`);
+// «+» → переход: вход 900x500, к его выходу — звено с сечением выхода
+await clickPlus(elb.id, "b");
+await page.click('.plusmenu [data-pt="trans"]');
+it11 = await items11();
+const tr11 = it11[3];
+await clickPlus(tr11.id, "b");
+const menu2 = await page.$eval(".plusmenu .ctx-title", (n) => n.textContent);
+await page.click('.plusmenu [data-pt="duct"]');
+it11 = await items11();
+ok(tr11.tpl === "trans" && tr11.size === "900x500" && tr11.dir === 90 && it11[4].size === tr11.size2 && menu2.includes(tr11.size2), `«+» → переход 900x500/${tr11.size2}, за ним звено ${it11[4].size} — по выходу перехода`);
+// обычная постановка из палитры к зелёному кружку тоже берёт сечение конца, и вся цепочка за ним
+await page.keyboard.press("Escape");
+await page.click('#palList [data-tpl="duct"]');
+const endB = await page.evaluate((id) => VSB.geomOf(VSB.findItem(id)).ports.find((p) => p.id === "b").p, it11[4].id);
+await click(endB[0], endB[1]);
+await move(endB[0], endB[1] - 12); await click(endB[0], endB[1] - 12);
+await move(endB[0], endB[1] - 24); await click(endB[0], endB[1] - 24);
+await page.keyboard.press("Escape"); await page.keyboard.press("Escape");
+it11 = await items11();
+ok(it11.length === 7 && it11.slice(5).every((i) => i.tpl === "duct" && i.size === tr11.size2), "из палитры к концу трассы: оба звена цепочки получили сечение " + tr11.size2);
+// пунктирная связь: от конца первого звена до начала второго, любой длины
+await page.click('#palList [data-tpl="duct"]');
+await click(40, 160); await move(52, 160); await click(52, 160);
+await page.keyboard.press("Escape");
+await click(85, 160); await move(97, 160); await click(97, 160);
+await page.keyboard.press("Escape"); await page.keyboard.press("Escape");
+await page.click('#palList [data-tpl="dots"]');
+await click(52, 160);
+await move(84.6, 160.3); await click(84.6, 160.3);
+const dotsSt = await page.evaluate(() => { const d = VSB.sheet().items.filter((i) => i.tpl === "dots"); return [d.length, d[0] && d[0].L, VSB.ui.phase]; });
+await page.keyboard.press("Escape");
+const dotsBusy = await page.evaluate(() => VSB.ports(VSB.sheet()).filter((p) => p.el.tpl === "dots").every((p) => p.busy));
+ok(dotsSt[0] === 1 && dotsSt[1] === 33 && dotsSt[2] === 0 && dotsBusy, `пунктир дотянулся до начала второго участка: ${dotsSt[1]} мм, оба конца состыкованы, цепочка закончилась`);
+// количество у детали
+await page.keyboard.press("Escape");
+const typical = await page.evaluate(() => VSB.sheet().items.find((i) => i.tpl === "duct" && Math.round(i.y) === 160 && Math.round(i.x) === 40).id);
+await click(46, 160);
+const cnt0 = await page.evaluate(() => VSB.specView(null, "ext").count);
+await page.click("#props input[data-qty]", { clickCount: 3 });
+await page.keyboard.type("13");
+await page.keyboard.press("Tab");
+const q11 = await page.evaluate((id) => [VSB.findItem(id).qty, VSB.specView(null, "ext").count, VSB.leaderText2({ targets: [{ id }], text: "", text2: "" })], typical);
+const qNote = await page.$eval("#props", (b) => b.textContent);
+ok(q11[0] === 13 && q11[1] === cnt0 + 12 && q11[2] === "13шт" && qNote.includes("13 шт"), `количество 13 у звена: в спецификации +12 (${cnt0} → ${q11[1]}), на выноске «${q11[2]}»`);
+await shot("06-plus");
 await page.keyboard.press("Escape");
 
 // пример: первый лист со спецификацией

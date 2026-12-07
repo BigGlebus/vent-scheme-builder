@@ -1,4 +1,4 @@
-// Стандартная библиотека шаблонов. Геометрия — на языке шаблонов (см. core.js / справку в редакторе).
+// Стандартная библиотека шаблонов. off: true — по умолчанию в «Удалённых»: нет в палитре, но схемы с ним открываются. Геометрия — на языке шаблонов (см. core.js / справку в редакторе).
 // Базис: u — направление элемента, v — ось засечки, w — второе направление (отвод, ответвление),
 // vw — ось засечки второго направления, x/y/z — оси схемы (0°, 30°, вверх). L, L2 — длины на схеме, мм.
 (function (V) {
@@ -44,7 +44,7 @@
       ].join("\n"),
     },
     {
-      id: "riser", name: "Стояк (Т на конце)", cat: "Трасса", dirs: 1, L: 6, dir: 90,
+      id: "riser", name: "Стояк (Т на конце)", cat: "Трасса", dirs: 1, L: 6, dir: 90, off: true,
       params: [size(), { k: "len", label: "Длина, мм", def: "1250" }],
       spec: { on: true, name: "Воздуховод", area: "duct", std: 1250 },
       dsl: [
@@ -87,7 +87,7 @@
         "tick L*u",
         "tick L/2*u+L2*w axis=vw",
         "port a 0 -u",
-        "port c L/2*u+L2*w w",
+        "port c L/2*u+L2*w w size=size2",
         "port b L*u u",
       ].join("\n"),
     },
@@ -103,8 +103,8 @@
         "tick L/2*u+L2*w axis=vw",
         "tick L/2*u-L2*w axis=vw",
         "port a 0 -u",
-        "port c L/2*u+L2*w w",
-        "port d L/2*u-L2*w -w",
+        "port c L/2*u+L2*w w size=size2",
+        "port d L/2*u-L2*w -w size=size2",
         "port b L*u u",
       ].join("\n"),
     },
@@ -117,11 +117,12 @@
         "poly 0 ; L*u+2.1*v ; L*u-2.1*v duct",
         "tick 0",
         "port a 0 -u",
-        "port b L*u u",
+        "# выход перехода — сечение «Выход» (size2): его получит деталь, поставленная к этому концу",
+        "port b L*u u size=size2",
       ].join("\n"),
     },
     {
-      id: "insert", name: "Короткая вставка (КП, АВК)", cat: "Арматура", dirs: 1, L: 1.5, chain: true,
+      id: "insert", name: "Короткая вставка (КП, АВК)", cat: "Арматура", dirs: 1, L: 1.5, chain: true, off: true,
       params: [{ k: "mark", label: "Наименование", def: "КП-НО" }, size("500x500"), { k: "len", label: "Длина, мм", def: "250" }],
       spec: { on: true, name: "{mark}", area: "duct" },
       dsl: [
@@ -133,7 +134,7 @@
       ].join("\n"),
     },
     {
-      id: "damper-end", name: "Клапан на конце ветки", cat: "Арматура", dirs: 1, L: 4,
+      id: "damper-end", name: "Клапан на конце ветки", cat: "Арматура", dirs: 1, L: 4, off: true,
       params: [{ k: "mark", label: "Марка", def: "Сигмавент-120-НЗ(КЛ)" }, size("700x300")],
       spec: { on: true, name: "{mark}", area: "none" },
       dsl: [
@@ -189,10 +190,16 @@
       ].join("\n"),
     },
     {
-      id: "dots", name: "Пунктирная связь", cat: "Оформление", dirs: 1, L: 40,
+      id: "dots", name: "Пунктирная связь", cat: "Оформление", dirs: 1, L: 20, chain: true,
+      // длина любая: тянется мышью, конец прилипает к свободному концу трассы
+      stretch: { ref: "", min: 0.5 },
       params: [],
       spec: { on: false },
-      dsl: "line 0 ; L*u ink dash",
+      dsl: [
+        "line 0 ; L*u ink dash",
+        "port a 0 -u",
+        "port b L*u u",
+      ].join("\n"),
     },
   ];
 })(VSB);

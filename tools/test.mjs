@@ -213,6 +213,55 @@ console.log("Режимы спецификации:");
   V._spec = null;
 }
 
+console.log("Пожелания v0.6:");
+{
+  // стояк, короткая вставка и клапан на конце ветки — по умолчанию в «Удалённых», но схемы с ними рисуются
+  const off = ["riser", "insert", "damper-end"];
+  ok(off.every((id) => V.lib[id] && V.lib[id].hidden) && !V.visibleTemplates().some((t) => off.includes(t.id)), "стояк, короткая вставка и клапан на конце убраны из палитры");
+  ok(V.usage("insert") > 0 && V.sheetSvgDoc(V.scheme.sheets[0]).length > 1000, `пример ДВ1а с ними по-прежнему рисуется (вставок на схеме: ${V.usage("insert")})`);
+  V.restoreTemplate("riser");
+  V.loadLibrary();
+  ok(!V.lib.riser.hidden, "возвращённый шаблон после перезагрузки остаётся в палитре");
+  V.deleteTemplate("riser");
+
+  // сечение конца: у перехода выход — size2, у тройника ответвление — size2
+  const tr = V.makeEl("trans", 0, 0, 0, { params: { size: "900x500", size2: "600x300", len: "350" } });
+  const tee = V.makeEl("tee", 0, 0, 0, { params: { size: "900x500", size2: "400x200", len: "1250", len2: "100" } });
+  ok(V.portSize(tr, "a") === "900x500" && V.portSize(tr, "b") === "600x300", "переход: вход 900x500, выход 600x300");
+  ok(V.portSize(tee, "b") === "900x500" && V.portSize(tee, "c") === "400x200", "тройник: проход 900x500, ответвление 400x200");
+  const nd = V.makeEl("duct", 0, 0, 0);
+  ok(V.inheritSize(nd, V.portSize(tr, "b")) && nd.params.size === "600x300", "звено, приставленное к выходу перехода, получает 600x300");
+  const nt = V.makeEl("trans", 0, 0, 0);
+  V.inheritSize(nt, "900x500");
+  ok(nt.params.size === "900x500" && nt.params.size2 === V.lib.trans.params.find((p) => p.k === "size2").def, "у перехода наследуется вход, выход остаётся из шаблона");
+  ok(!V.inheritSize(V.makeEl("label", 0, 0, 0), "900x500"), "надписи сечение не передаётся");
+
+  // пунктирная связь: любая длина, стыкуется концами
+  const dots = V.lib.dots, rd = V.stretchRange(dots);
+  ok(rd && rd.abs && rd.min === 0.5 && rd.max === Infinity && V.clampStretch(dots, 137) === 137 && V.clampStretch(dots, 0) === 0.5, "пунктир тянется от 0,5 мм без верхней границы");
+  ok(V.geomOf(Object.assign(V.makeEl("dots", 0, 0, 0), { L: 33 })).ports.length === 2, "у пунктира два конца для стыковки");
+
+  // количество у детали: типовое звено за 13
+  V._spec = null;
+  const sh = V.scheme.sheets[0];
+  const ext0 = V.specView(null, "ext").count, std0 = V.specView(null, "std").count;
+  const one = sh.items.find((i) => i.type === "leader" && !i.text && !i.text2 && i.targets.length === 1 && V.findItem(i.targets[0].id).tpl === "duct");
+  const el = V.findItem(one.targets[0].id);
+  el.qty = 13;
+  V._spec = null;
+  const ext1 = V.specView(null, "ext").count, std1 = V.specView(null, "std").count;
+  ok(ext1 === ext0 + 12 && std1 === std0 + 12, `деталь «×13»: расширенный ${ext0} → ${ext1}, стандартный ${std0} → ${std1}`);
+  ok(V.leaderText2(one) === "13шт" && V.leaderGeom(one).texts.length === 2, "на её выноске сама появилась вторая строка «13шт»");
+  ok(V.countByName([el]).all === 13, "подсчёт деталей учитывает количество");
+  one.text2 = "15шт";
+  V._spec = null;
+  ok(V.specView(null, "std").count === std0 + 14, "своя надпись «15шт» на выноске главнее количества");
+  one.text2 = "";
+  delete el.qty;
+  V._spec = null;
+  ok(V.specView(null, "std").count === std0 && V.leaderText2(one) === "", "без количества — как раньше");
+}
+
 console.log("Отрисовка:");
 let resvg = null;
 try { resvg = createRequire(path.join(process.env.RESVG_DIR || root, "x.js"))("@resvg/resvg-js"); } catch (e) { /* без PNG */ }

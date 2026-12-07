@@ -107,6 +107,7 @@
       try { s = V.leaderShapes(ld); } catch (e) { s = []; }
       parts.push(`<g pointer-events="none" opacity="0.6">${s.map((x) => V.shapeSvg(x)).join("")}</g>`);
     }
+    if (ui.tool === "select" && !ui.drag) parts.push(plusButtons(sh, pm));
     if (ui.tool === "select" && ui.sel.size === 1 && !(ui.drag && ui.drag.kind === "box")) {
       const it = V.findItem([...ui.sel][0]);
       if (it && sh.items.includes(it)) {
@@ -121,6 +122,20 @@
     lOver.innerHTML = parts.join("");
   }
 
+  // «+» у свободного конца трассы: следующая деталь встанет сюда с сечением этого конца
+  function plusButtons(sh, pm) {
+    const r = 6.5 * pm, off = 13 * pm, k = 3.2 * pm;
+    return V.ports(sh).filter((q) => !q.busy).map((q) => {
+      const u = V.vec(q.dir);
+      const c = [q.p[0] + u[0] * off, q.p[1] + u[1] * off];
+      const on = ui.plusOpen && ui.plusOpen.el === q.el.id && ui.plusOpen.id === q.id;
+      return `<g class="plus${on ? " on" : ""}" data-plus="${esc(q.el.id)}|${esc(q.id)}" style="cursor:pointer"><title>Поставить следующую деталь (${esc(V.portSize(q.el, q.id) || "без сечения")})</title>`
+        + `<line x1="${f3(q.p[0])}" y1="${f3(q.p[1])}" x2="${f3(c[0] - u[0] * r)}" y2="${f3(c[1] - u[1] * r)}" stroke="#1e9e63" stroke-width="${f3(pm)}" stroke-dasharray="${f3(2 * pm)} ${f3(2 * pm)}" pointer-events="none"/>`
+        + `<circle cx="${f3(c[0])}" cy="${f3(c[1])}" r="${f3(r)}" fill="${on ? "#1e9e63" : "#fff"}" stroke="#1e9e63" stroke-width="${f3(1.3 * pm)}"/>`
+        + `<path d="M${f3(c[0] - k)} ${f3(c[1])}H${f3(c[0] + k)}M${f3(c[0])} ${f3(c[1] - k)}V${f3(c[1] + k)}" stroke="${on ? "#fff" : "#1e9e63"}" stroke-width="${f3(1.6 * pm)}" pointer-events="none"/></g>`;
+    }).join("");
+  }
+
   // подпись длины у растягиваемого звена во время протяжки: «6 мм · 50%»
   function stretchLabel(el, pm) {
     const t = el && V.tpl(el.tpl);
@@ -128,20 +143,22 @@
     if (!r) return "";
     const L = V.lenOf(el, t), u = V.vec(el.dir);
     const p = [el.x + u[0] * L + 10 * pm, el.y + u[1] * L - 8 * pm];
-    const txt = `${f3(L)} мм · ${pct(L / r.base)}%`;
+    const txt = r.abs ? `${f3(L)} мм` : `${f3(L)} мм · ${pct(L / r.base)}%`;
     return `<text pointer-events="none" x="${f3(p[0])}" y="${f3(p[1])}" font-size="${f3(12 * pm)}" font-family="Segoe UI, Arial, sans-serif" fill="#c25e00" stroke="#fff" stroke-width="${f3(3 * pm)}" paint-order="stroke">${txt}</text>`;
   }
 
   // ---------- подсказки ----------
   function hint() {
     let h = "";
-    if (ui.tool === "select") h = ui.sel.size ? "Тащите деталь или оранжевый квадрат. Delete — удалить, Ctrl+D — дублировать, стрелки — сдвиг" : "Щёлкните деталь, чтобы изменить её; рамкой — выделить несколько. Колесо — масштаб, пробел или средняя кнопка — сдвиг листа";
+    if (ui.tool === "select") h = ui.sel.size ? "Тащите деталь или оранжевый квадрат. Delete — удалить, Ctrl+D — дублировать, стрелки — сдвиг" : "Щёлкните деталь, чтобы изменить её; рамкой — выделить несколько. «+» на конце трассы — поставить следующую деталь с сечением этого конца. Колесо — масштаб, пробел или средняя кнопка — сдвиг листа";
     if (ui.tool === "place") {
       const t = V.tpl(ui.tpl);
       if (ui.phase === 0) h = `«${t.name}»: ${t.chain ? "щёлкните начало" : "щёлкните место"}. Направление: 1–6 или R (сейчас ${Math.round(ui.dir)}°). Зелёный кружок — стыковка. Esc — выход`;
       if (ui.phase === 1) {
         const r = V.stretchRange(t);
-        h = r
+        h = r && r.abs
+          ? "Ведите мышь: направление и длина — любая. Поднесите к зелёному кружку, чтобы пунктир дошёл до конца трассы. Щелчок — поставить, Esc — отмена"
+          : r
           ? `Ведите мышь: направление и длина звена — от ${f3(r.min)} до ${f3(r.max)} мм (${pct(r.min / r.base)}–${pct(r.max / r.base)}% стандартного). Щелчок — поставить и продолжить, Shift — без привязки угла, Esc — закончить цепочку`
           : "Ведите мышь: направление звена (длина — из шаблона). Щелчок — поставить и продолжить, Shift — без привязки угла, Esc — закончить цепочку";
       }
@@ -186,6 +203,12 @@
   const inp = (attrs) => `<input ${attrs}>`;
   const isEl = (i) => i && i.type === "el";
 
+  // Количество одной нарисованной детали: типовое звено «за 13» вместо 13 одинаковых на листе
+  function qtyHtml(it) {
+    const n = V.qtyOf(it);
+    return `${field("Количество, шт", inp(`type="number" step="1" min="1" data-qty value="${n}"`))}
+      <p class="note">${n > 1 ? `В спецификации эта деталь считается за <b>${n} шт</b>, на её выноске — «${n}шт».` : "Типовое звено вместо ряда одинаковых: впишите, сколько их на самом деле, — столько и пойдёт в спецификацию."}</p>`;
+  }
   // Подсчёт деталей: всего и по наименованиям
   function countHtml(els, title) {
     const c = V.countByName(els);
@@ -236,6 +259,7 @@
   // диапазон растягиваемого звена словами: «от 4 до 8 мм (33–67% стандартного звена 12 мм)»
   function stretchNote(t) {
     const r = V.stretchRange(t);
+    if (r.abs) return `<p class="note">Длина на листе — любая${r.min > 0.5 ? ` от ${f3(r.min)} мм` : ""}${isFinite(r.max) ? ` до ${f3(r.max)} мм` : ""}: тянется мышью от начала. Поднесите конец к зелёному кружку — пунктир дойдёт ровно до конца трассы.</p>`;
     return `<p class="note">Длина на листе тянется мышью: <b>от ${f3(r.min)} до ${f3(r.max)} мм</b> (${pct(r.min / r.base)}–${pct(r.max / r.base)}% стандартного звена ${f3(r.base)} мм). Так на схеме видно короткие и очень короткие узлы.</p>`;
   }
   const pct = (k) => Math.round(k * 100);
@@ -245,7 +269,7 @@
     const changed = placeChanged();
     const val = (p) => (pp[p.k] !== undefined ? pp[p.k] : p.def ?? "");
     return `<h3>${esc(t.name)}<span class="pos ${changed ? "tmp" : ""}" id="ppBadge">${changed ? "свои значения" : "как в шаблоне"}</span></h3>
-      <p class="note">Ставьте детали на лист — они получат значения ниже. Поменяйте сечение, длину или марку, и следующие детали будут с ними. Шаблон при этом не меняется: щелчок по нему в палитре вернёт стандартные значения.</p>
+      <p class="note">Ставьте детали на лист — они получат значения ниже. Поменяйте сечение, длину или марку, и следующие детали будут с ними. Шаблон при этом не меняется: щелчок по нему в палитре вернёт стандартные значения. Деталь, приставленная к зелёному кружку, берёт сечение этого конца, если сечение здесь не меняли.</p>
       ${(t.params || []).map((p) => field(esc(p.label), inp(`type="text" data-pp="${esc(p.k)}" value="${esc(val(p))}" placeholder="${esc(p.def ?? "")}"`))).join("") || `<p class="note">У шаблона нет параметров.</p>`}
       ${t.stretch ? stretchNote(t) : t.L > 0 ? field("Длина на листе, мм", inp(`type="number" step="0.5" min="0.5" data-ppl value="${f3(ui.placeL !== undefined ? ui.placeL : t.L)}"`)) : ""}
       <div class="row"><button data-act="ppReset"${changed ? "" : " disabled"}>Как в шаблоне</button><button data-act="ppSave">Сохранить как шаблон…</button></div>
@@ -269,8 +293,8 @@
         ${field("Название", inp(`type="text" data-set="title" value="${esc(s.title)}"`))}
         <h4>Подсчёт деталей</h4>
         <p class="note big">По спецификации (${V.specMode() === "std" ? "по выноскам" : "по деталям"}): во всей схеме <b>${V.specView(null).count}</b> шт · на этом листе <b>${V.specView(sh.id).count}</b> шт · позиций <b>${V.specView(null).rows.length}</b></p>
-        <p class="note">Нарисовано деталей: во всей схеме ${sp.count}, на листе ${V.countByName(sh.items).all}.</p>
-        ${countHtml(sh.items.filter(isEl), "Нарисовано на листе «" + esc(sh.name) + "»")}
+        <p class="note">Все детали с учётом количества: во всей схеме ${sp.count}, на листе ${V.countByName(sh.items).all}.</p>
+        ${countHtml(sh.items.filter(isEl), "Детали на листе «" + esc(sh.name) + "»")}
         ${manualCnt ? `<p class="note">Ручных номеров: ${manualCnt}. <button data-act="posResetAll">Сбросить все</button></p>` : ""}
         <h4>Для спецификации</h4>
         ${field("Сталь (тип)", inp(`type="text" data-set="steel" value="${esc(st.steel)}"`))}
@@ -307,15 +331,17 @@
     const it = items[0];
     if (it.type === "leader") {
       const tg = (it.targets || []).map((t) => (t.id ? V.findItem(t.id) : null)).filter(isEl);
+      const auto2 = V.leaderText2(Object.assign({}, it, { text2: "" }));
       box.innerHTML = `<h3>Выноска</h3>
         ${tg.length ? posHtml(tg).replace(/Одна выноска к выделенным|Выноска к детали/, "Ещё одна выноска") : ""}
         <h4>Подпись</h4>
         ${field("Свой текст", inp(`type="text" data-lset="text" value="${esc(it.text || "")}" placeholder="вместо номера: ${esc(V.leaderText(Object.assign({}, it, { text: "" })))}"`))}
-        ${field("Вторая строка", inp(`type="text" data-lset="text2" value="${esc(it.text2 || "")}" placeholder="например, 10шт"`))}
+        ${field("Вторая строка", inp(`type="text" data-lset="text2" value="${esc(it.text2 || "")}" placeholder="${esc(auto2 ? "авто: " + auto2 : "например, 10шт")}"`))}
         ${field("Высота текста", inp(`type="number" step="0.5" min="1.5" data-lset="size" value="${esc(it.size || 5)}"`))}
         ${field("Полка", `<select data-lset="side"><option value="auto">от деталей</option><option value="left"${it.side === "left" ? " selected" : ""}>влево</option><option value="right"${it.side === "right" ? " selected" : ""}>вправо</option></select>`)}
         <p class="note">Деталей у выноски: ${tg.length}. Номер позиции меняется в поле выше — он запишется в детали и в спецификацию. «Свой текст» — только надпись на этой выноске.</p>
-        <div class="row"><button data-act="cnt">Вторая строка = «${(it.targets || []).length}шт»</button><button class="danger" data-act="del">Удалить</button></div>`;
+        <p class="note">Вторая строка без своей надписи считается сама: «Nшт» — сумма количеств деталей выноски.</p>
+        <div class="row">${it.text2 ? `<button data-act="cnt">Вторая строка — авто${auto2 ? ` («${esc(auto2)}»)` : ""}</button>` : ""}<button class="danger" data-act="del">Удалить</button></div>`;
       return;
     }
     const t = V.tpl(it.tpl);
@@ -323,7 +349,7 @@
     const presets = (k) => `<div class="presets">${V.PRESETS.map((p) => `<button data-${k}="${p.a}" title="Клавиша ${p.key}">${p.name}</button>`).join("")}</div>`;
     box.innerHTML = `<h3>${esc(t.name)}${num !== undefined ? `<span class="pos">поз. ${esc(num)}</span>` : ""}</h3>
       ${(t.params || []).map((p) => field(esc(p.label), inp(`type="text" data-param="${esc(p.k)}" value="${esc(it.params[p.k] ?? "")}"`))).join("")}
-      ${t.spec && t.spec.on ? `<label class="chk"><input type="checkbox" data-nospec${it.nospec ? " checked" : ""}> не включать в спецификацию</label>` : ""}
+      ${t.spec && t.spec.on ? qtyHtml(it) + `<label class="chk"><input type="checkbox" data-nospec${it.nospec ? " checked" : ""}> не включать в спецификацию</label>` : ""}
       ${posHtml([it])}
       <h4>На схеме</h4>
       ${field("Направление, °", inp(`type="number" step="15" data-el="dir" value="${f3(it.dir)}"`))}
@@ -347,6 +373,8 @@
   function stretchHtml(it, t) {
     const r = V.stretchRange(t);
     const L = V.lenOf(it, t);
+    if (r.abs) return `${field("Длина на листе, мм", inp(`type="number" step="0.5" min="${f3(r.min)}"${isFinite(r.max) ? ` max="${f3(r.max)}"` : ""} data-el="L" value="${f3(L)}"`))}
+      <p class="note">Длина любая: тянется оранжевым квадратом на конце или вписывается здесь.</p>`;
     const fr = [[1 / 3, "1/3"], [1 / 2, "1/2"], [2 / 3, "2/3"]].filter(([k]) => r.base * k >= r.min - 1e-6 && r.base * k <= r.max + 1e-6);
     return `${field("Длина на листе, мм", inp(`type="number" step="0.5" min="${f3(r.min)}" max="${f3(r.max)}" data-el="L" value="${f3(L)}"`))}
       <div class="presets">${fr.map(([k, n]) => `<button data-len="${f3(r.base * k)}" title="${n} стандартного звена">${n} · ${f3(r.base * k)} мм</button>`).join("")}</div>
@@ -407,6 +435,7 @@
     ui.tool = tool;
     ui.tpl = tplId || null;
     ui.phase = 0; ui.preview = null; ui.pending = null; ui.start = null; ui.leader = null; ui.snapPort = null;
+    ui.from = null; ui.fromPlus = false; ui.endSnap = null; hidePlus();
     // выбор шаблона в палитре всегда начинает со значений шаблона (временные правки сбрасываются)
     if (tool === "place") { const t = V.tpl(tplId); ui.dir = t.dir !== undefined ? t.dir : ui.dir; ui.sel.clear(); ui.placeParams = {}; ui.placeL = undefined; }
     if (tool === "leader") ui.leader = { targets: [] };
@@ -419,6 +448,7 @@
     hint();
   }
   function cancelPlace() {
+    if (ui.tool === "place" && ui.fromPlus) { setTool("select"); return true; }
     if (ui.tool === "place" && ui.phase) { ui.phase = 0; ui.pending = null; ui.start = null; ui.preview = null; drawOver(); hint(); return true; }
     if (ui.tool === "leader" && ui.leader && ui.leader.targets.length) { ui.leader.targets = []; drawOver(); hint(); return true; }
     return false;
@@ -455,6 +485,7 @@
       const a = port ? port.p : snapPt(p);
       const d = port && t.id !== "label" && t.id !== "marker" && t.id !== "title" ? port.dir : ui.dir;
       ui.preview = withPlaceValues(V.makeEl(t.id, a[0], a[1], d));
+      inheritFrom(ui.preview, port);
       if (t.dirs === 2) ui.preview.dir2 = ui.dir2 !== null ? ui.dir2 : V.norm(d + 90);
     } else if (ui.phase === 1) {
       const v = [p[0] - ui.start[0], p[1] - ui.start[1]];
@@ -462,14 +493,26 @@
       // мышь задаёт только направление звена, длина — из шаблона
       let d = ui.dir;
       if (len > 1.2) d = shift ? V.norm(Math.round(V.angOf(v[0], v[1]))) : V.snapAng(V.angOf(v[0], v[1]), 15);
+      ui.endSnap = null;
+      // растягиваемое звено (пунктирная связь): конец прилипает к свободному концу трассы, если длина позволяет
+      if (t.stretch) {
+        const tp = nearestFreePort(p, ui.from && ui.from.el ? new Set([ui.from.el.id]) : null);
+        const r = V.stretchRange(t);
+        if (tp && V.dist(tp.p, ui.start) > 0.5) {
+          const dv = [tp.p[0] - ui.start[0], tp.p[1] - ui.start[1]], Ld = Math.hypot(dv[0], dv[1]);
+          if (Ld >= r.min - 1e-6 && Ld <= r.max + 1e-6) ui.endSnap = { port: tp, d: V.norm(Math.round(V.angOf(dv[0], dv[1]) * 100) / 100), L: Math.round(Ld * 1000) / 1000 };
+        }
+      }
+      if (ui.endSnap) d = ui.endSnap.d;
       ui.preview = withPlaceValues(V.makeEl(t.id, ui.start[0], ui.start[1], d));
-      // растягиваемое звено: мышь задаёт ещё и длину — в пределах долей стандартного звена
+      inheritFrom(ui.preview, ui.from);
+      // растягиваемое звено: мышь задаёт ещё и длину — в пределах шаблона
       if (t.stretch) {
         const u = V.vec(d);
-        ui.preview.L = V.clampStretch(t, len > 1.2 ? v[0] * u[0] + v[1] * u[1] : V.lenOf(ui.preview, t));
+        ui.preview.L = ui.endSnap ? ui.endSnap.L : V.clampStretch(t, len > 1.2 ? v[0] * u[0] + v[1] * u[1] : V.lenOf(ui.preview, t));
       }
       ui.curDir = d;
-      ui.snapPort = null;
+      ui.snapPort = ui.endSnap ? ui.endSnap.port : null;
     } else if (ui.phase === 2) {
       const el = ui.pending;
       const pv = pivotOf(el, t);
@@ -491,17 +534,21 @@
     if (ui.phase === 0) {
       const el = ui.preview;
       if (!el) return;
-      if (t.chain) { ui.start = [el.x, el.y]; ui.dir = el.dir; ui.phase = 1; placeMove(p, shift); }
+      if (t.chain) { ui.from = ui.snapPort ? { el: ui.snapPort.el, id: ui.snapPort.id } : null; ui.start = [el.x, el.y]; ui.dir = el.dir; ui.phase = 1; placeMove(p, shift); }
       else if (t.dirs === 2) { ui.pending = V.clone(el); ui.phase = 2; placeMove(p, shift); }
       else { const e = commitEl(el); ui.dir = el.dir; flashSel(e); }
     } else if (ui.phase === 1) {
       const e = commitEl(ui.preview);
+      if (ui.fromPlus) { selectNew(e); return; }
       const out = V.geomOf(e).ports.find((x) => x.id === "b");
       ui.dir = e.dir;
-      if (out) { ui.start = out.p; } else { ui.phase = 0; }
+      // пунктир, приставленный концом к трассе, цепочку не продолжает
+      if (out && !ui.endSnap) { ui.start = out.p; ui.from = { el: e, id: "b" }; } else { ui.phase = 0; ui.from = null; }
+      ui.endSnap = null;
       placeMove(p, shift);
     } else if (ui.phase === 2) {
       const e = commitEl(ui.pending);
+      if (ui.fromPlus) { selectNew(e); return; }
       ui.dir2 = null;
       ui.phase = 0; ui.pending = null;
       // после отвода/тройника сразу предлагаем вести трассу дальше
@@ -509,6 +556,21 @@
       placeMove(p, shift);
     }
     hint();
+  }
+  // сечение конца, к которому ставится деталь; своё сечение, заданное справа на время постановки, главнее
+  function inheritFrom(el, from) {
+    if (!el || !from || !from.el) return;
+    const t = V.tpl(el.tpl);
+    const pp = ui.placeParams || {};
+    const def = (t.params || []).find((q) => q.k === "size");
+    if (pp.size !== undefined && def && String(pp.size) !== String(def.def)) return;
+    V.inheritSize(el, V.portSize(from.el, from.id));
+  }
+  // деталь поставлена кнопкой «+»: выделить её и вернуться к выбору
+  function selectNew(e) {
+    setTool("select");
+    ui.sel = new Set([e.id]);
+    redraw(); renderProps(); hint();
   }
   function flashSel(e) { ui.hl = new Set([e.id]); redraw(); setTimeout(() => { ui.hl.clear(); redraw(); }, 500); }
 
@@ -564,6 +626,8 @@
     if (e.button !== 0) return;
     if (ui.tool === "place") { placeClick(p, e.shiftKey); return; }
     if (ui.tool === "leader") { leaderClick(p, itemIdAt(e), e.shiftKey); return; }
+    const plus = e.target.closest && e.target.closest("[data-plus]");
+    if (plus) { e.stopPropagation(); openPlus(plus.getAttribute("data-plus"), e.clientX, e.clientY); return; }
     const h = e.target.getAttribute && e.target.getAttribute("data-handle");
     if (h) {
       ui.drag = { kind: "handle", h, id: [...ui.sel][0], snap: JSON.stringify(V.scheme), moved: false };
@@ -841,6 +905,11 @@
     }
     if (el.dataset.lset) V.edit(() => { it[el.dataset.lset] = el.dataset.lset === "size" ? Math.max(1.5, +el.value || 5) : el.value; });
     if (el.hasAttribute("data-nospec")) V.edit(() => { it.nospec = el.checked; });
+    if (el.hasAttribute("data-qty")) {
+      const n = Math.round(parseFloat(String(el.value).replace(",", ".")) || 1);
+      V.edit(() => { if (n > 1) it.qty = n; else delete it.qty; });
+      renderProps();
+    }
   });
   // временные значения постановки применяются сразу при вводе (до щелчка по листу)
   $("#props").addEventListener("input", (e) => {
@@ -889,7 +958,7 @@
         }
       });
     }
-    if (act === "cnt" && it) V.edit(() => { it.text2 = it.targets.length + "шт"; });
+    if (act === "cnt" && it) { V.edit(() => { it.text2 = ""; }); renderProps(); }
     if (act === "ldSel") {
       const targets = posTargets();
       if (ui.posAll !== false) {
@@ -1067,6 +1136,68 @@
     if (again) V.io.toast("Значения шаблона восстановлены");
   });
   $("#palSearch").addEventListener("input", renderPalette);
+  // меню «+»: какие детали можно поставить к свободному концу
+  const plusMenu = document.createElement("div");
+  plusMenu.className = "menu-list plusmenu";
+  plusMenu.hidden = true;
+  document.body.appendChild(plusMenu);
+  function hidePlus() { if (!plusMenu.hidden) { plusMenu.hidden = true; ui.plusOpen = null; drawOver(); } }
+  const hasPorts = (t) => { try { return V.geometry(V.makeElFrom(t, 0, 0, 0), t).ports.length > 0; } catch (e) { return false; } };
+  function openPlus(key, cx, cy) {
+    const [elId, portId] = key.split("|");
+    const el = V.findItem(elId);
+    if (!el) return;
+    ui.plusOpen = { el: elId, id: portId };
+    const size = V.portSize(el, portId);
+    const cats = {};
+    for (const t of V.visibleTemplates()) if (hasPorts(t)) (cats[t.cat || "Прочее"] = cats[t.cat || "Прочее"] || []).push(t);
+    const order = ["Трасса", "Фасонные", "Арматура", "Оформление"];
+    const names = Object.keys(cats).sort((a, b) => (order.indexOf(a) + 1 || 99) - (order.indexOf(b) + 1 || 99) || a.localeCompare(b));
+    plusMenu.innerHTML = `<div class="ctx-title">К концу${size ? ` · <b>${esc(size)}</b>` : ""}</div>`
+      + names.map((c) => `<div class="pm-cat">${esc(c)}</div>` + cats[c].map((t) => `<button data-pt="${esc(t.id)}">${V.templateIcon(t, 34, 20)}<span>${esc(t.name)}</span></button>`).join("")).join("");
+    plusMenu.hidden = false;
+    const r = plusMenu.getBoundingClientRect();
+    plusMenu.style.left = Math.max(4, Math.min(cx + 8, window.innerWidth - r.width - 8)) + "px";
+    plusMenu.style.top = Math.max(4, Math.min(cy - 20, window.innerHeight - r.height - 8)) + "px";
+    drawOver();
+  }
+  plusMenu.addEventListener("click", (e) => {
+    const b = e.target.closest("[data-pt]");
+    if (!b || !ui.plusOpen) return;
+    const el = V.findItem(ui.plusOpen.el);
+    const port = el && V.geomOf(el).ports.find((q) => q.id === ui.plusOpen.id);
+    hidePlus();
+    if (port) placeFromPort(b.dataset.pt, { el, id: port.id, p: port.p, dir: port.dir });
+  });
+  document.addEventListener("pointerdown", (e) => { if (!plusMenu.hidden && !plusMenu.contains(e.target) && !(e.target.closest && e.target.closest("[data-plus]"))) hidePlus(); }, true);
+  window.addEventListener("keydown", (e) => { if (e.key === "Escape") hidePlus(); }, true);
+
+  // Поставить деталь к концу: сечение — от конца. Прямые детали встают сразу и выделяются;
+  // у отвода/тройника дальше выбирается направление, у растягиваемых — длина (мышью, затем щелчок)
+  function placeFromPort(tplId, port) {
+    const t = V.tpl(tplId);
+    const from = { el: port.el, id: port.id };
+    if (t.stretch && t.chain) {
+      setTool("place", tplId);
+      Object.assign(ui, { fromPlus: true, from, start: port.p.slice(), dir: port.dir, phase: 1 });
+      placeMove([port.p[0] + V.vec(port.dir)[0] * 0.01, port.p[1] + V.vec(port.dir)[1] * 0.01], false);
+      hint();
+      return;
+    }
+    const el = V.makeEl(tplId, port.p[0], port.p[1], port.dir);
+    V.inheritSize(el, V.portSize(port.el, port.id));
+    if (t.dirs === 2) {
+      setTool("place", tplId);
+      el.dir2 = V.norm(port.dir + 90);
+      Object.assign(ui, { fromPlus: true, from, pending: el, preview: el, phase: 2 });
+      drawOver(); hint();
+      return;
+    }
+    V.edit(() => V.sheet().items.push(el));
+    ui.sel = new Set([el.id]);
+    redraw(); renderProps(); hint();
+  }
+
   // меню шаблона по правой кнопке: изменить / удалить из палитры
   const ctx = document.createElement("div");
   ctx.className = "menu-list ctx";

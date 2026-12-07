@@ -140,7 +140,7 @@ var VSB = (typeof window !== "undefined" ? (window.VSB = window.VSB || {}) : (gl
   // tick P [axis=v|vw|x|y|z]
   // text P "строка {параметр}" [size=5] [anchor=start|middle|end]
   // circle P r=1 [fill=...]
-  // port ИМЯ P НАПРАВЛЕНИЕ
+  // port ИМЯ P НАПРАВЛЕНИЕ [size=параметр сечения этого конца]
   V.parseDSL = function (text) {
     const prims = [], ports = [], errors = [];
     String(text || "").split(/\r?\n/).forEach((raw, i) => {
@@ -164,9 +164,13 @@ var VSB = (typeof window !== "undefined" ? (window.VSB = window.VSB || {}) : (gl
         const style = words.filter((w) => styleWords.includes(w));
         const body = words.filter((w) => !styleWords.includes(w)).join(" ");
         if (kind === "port") {
-          const pm = rest.trim().split(/\s+/);
+          // port ИМЯ ТОЧКА НАПРАВЛЕНИЕ [size=параметр] — какой параметр сечения у этого конца (по умолчанию size)
+          const all = rest.trim().split(/\s+/);
+          const pm = all.filter((w) => !/^\w+=/.test(w));
+          const po = {};
+          all.forEach((w) => { const kv = w.match(/^(\w+)=(.+)$/); if (kv) po[kv[1]] = kv[2]; });
           if (pm.length < 3) throw new Error("port: нужно ИМЯ ТОЧКА НАПРАВЛЕНИЕ");
-          ports.push({ id: pm[0], at: pm.slice(1, -1).join(" "), dir: pm[pm.length - 1] });
+          ports.push({ id: pm[0], at: pm.slice(1, -1).join(" "), dir: pm[pm.length - 1], size: po.size || null });
           return;
         }
         const pts = body.split(";").map((s) => s.trim()).filter(Boolean);
@@ -219,8 +223,15 @@ var VSB = (typeof window !== "undefined" ? (window.VSB = window.VSB || {}) : (gl
 
   // Растягиваемые шаблоны: длина на листе меняется мышью в долях длины опорного шаблона
   // (по умолчанию — стандартного звена «duct»): stretch = { ref, min, max }
+  // Растягиваемая длина: ref — шаблон, от длины которого берутся доли min/max;
+  // ref пустой — min/max прямо в мм листа, max не задан — без ограничения (пунктирная связь)
   V.stretchRange = function (t) {
     if (!t || !t.stretch) return null;
+    if (t.stretch.ref === "" || t.stretch.ref === null) {
+      const mn = Math.max(0.5, +t.stretch.min || 0.5);
+      const mx = t.stretch.max === undefined || t.stretch.max === null || t.stretch.max === "" || !(+t.stretch.max > 0) ? Infinity : +t.stretch.max;
+      return { min: mn, max: Math.max(mn, mx), base: null, abs: true };
+    }
     const ref = (V.lib && V.lib[t.stretch.ref || "duct"]) || t;
     const base = +ref.L || +t.L || 12;
     const a = base * (+t.stretch.min || 1 / 3), b = base * (+t.stretch.max || 2 / 3);
@@ -280,7 +291,7 @@ var VSB = (typeof window !== "undefined" ? (window.VSB = window.VSB || {}) : (gl
     for (const pt of parsed.ports) {
       try {
         const d = V.point(pt.dir, env);
-        ports.push({ id: pt.id, p: P(pt.at), dir: V.angOf(d[0], d[1]) });
+        ports.push({ id: pt.id, p: P(pt.at), dir: V.angOf(d[0], d[1]), size: pt.size || "size" });
       } catch (e) { /* пропускаем */ }
     }
     return { shapes, ports };

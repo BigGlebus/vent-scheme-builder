@@ -190,3 +190,11 @@ details.syntax p.hl { background: #fff4f2; border-left: 3px solid #c0392b; paddi
 .presets button { font-size: 12px; padding: 3px 8px; }
 .stretch-row { margin: 4px 0 6px 22px; padding: 6px 10px; background: #fff7ec; border: 1px solid #f2d3a8; border-radius: 8px; }
 .stretch-row .note { margin: 4px 0 0; }
+/* «+» у свободного конца трассы и меню деталей к нему */
+.plusmenu { position: fixed; z-index: 60; right: auto; top: 0; width: 250px; max-height: 70vh; overflow: auto; grid-auto-rows: max-content; }
+.plusmenu button { display: flex; align-items: center; gap: 8px; padding: 4px 8px; font-size: 13px; }
+.plusmenu button:hover { background: #eef6ff; }
+.plusmenu button svg { flex: none; }
+.plusmenu .pm-cat { font-size: 11px; text-transform: uppercase; letter-spacing: .04em; color: var(--mute); padding: 6px 8px 2px; }
+#lOver .plus:hover circle { fill: #e8f7ef; }
+#lOver .plus.on:hover circle { fill: #1e9e63; }
