@@ -240,6 +240,7 @@ console.log("Пожелания v0.6:");
   const dots = V.lib.dots, rd = V.stretchRange(dots);
   ok(rd && rd.abs && rd.min === 0.5 && rd.max === Infinity && V.clampStretch(dots, 137) === 137 && V.clampStretch(dots, 0) === 0.5, "пунктир тянется от 0,5 мм без верхней границы");
   ok(V.geomOf(Object.assign(V.makeEl("dots", 0, 0, 0), { L: 33 })).ports.length === 2, "у пунктира два конца для стыковки");
+  ok(V.lib.dots.free === true && !V.lib.duct.free, "у пунктира произвольный угол, у звена — привязка к 15°");
 
   // количество у детали: типовое звено за 13
   V._spec = null;

@@ -1,6 +1,6 @@
 {
   "name": "vent-scheme-builder",
-  "version": "0.6.0",
+  "version": "0.6.1",
   "private": true,
   "description": "Конструктор принципиальных схем вентиляции из шаблонных элементов — локальное приложение в одном HTML-файле",
   "scripts": {

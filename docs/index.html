@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Конструктор схем вентиляции</title>
-<meta name="version" content="0.6.0 от 2026-12-07">
+<meta name="version" content="0.6.1 от 2026-12-07">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 24 24%27%3E%3Crect width=%2724%27 height=%2724%27 rx=%275%27 fill=%27%230a84ff%27/%3E%3Cpath d=%27M4 17 L11 12.5 L11 6.5 L20 6.5%27 fill=%27none%27 stroke=%27white%27 stroke-width=%272.2%27/%3E%3C/svg%3E">
 <style>
 /* VOICE рабочий инструмент проектировщика: плотно, спокойно, без украшений
@@ -311,7 +311,7 @@ details.syntax p.hl { background: #fff4f2; border-left: 3px solid #c0392b; paddi
       <li><b>Стыковка.</b> Свободные концы деталей отмечены зелёными кружками. Новая деталь, поднесённая к кружку, сама встаёт в него по направлению трассы и берёт сечение этого конца.</li>
       <li><b>«+» на конце трассы.</b> В режиме «Выбор» у каждого свободного конца есть «+». Щелчок по нему открывает список деталей, выбранная встаёт к этому концу с его сечением: после перехода — с сечением выхода, у ответвления тройника — с сечением ответвления. У отвода и тройника затем выберите направление мышью и щёлкните.</li>
       <li><b>Количество.</b> У детали справа есть поле «Количество, шт». Нарисовали одно типовое звено вместо 13 одинаковых — впишите 13: в спецификацию пойдёт 13, на выноске появится «13шт».</li>
-      <li><b>Пунктирная связь</b> тянется мышью на любую длину. Поднесите её конец к зелёному кружку — пунктир дойдёт ровно до начала следующего куска трассы.</li>
+      <li><b>Пунктирная связь</b> тянется мышью на любую длину и под любым углом (Shift — с привязкой к 15°). Поднесите её конец к зелёному кружку — пунктир дойдёт ровно до начала следующего куска трассы.</li>
       <li><b>Отвод, тройник.</b> Первый щелчок ставит деталь, второй задаёт направление поворота или ответвления.</li>
       <li><b>Направление до щелчка:</b> клавиши 1–6 (→ ↗ ↑ ← ↙ ↓), R — повернуть на 15°, Shift — без привязки угла.</li>
       <li><b>Выноска.</b> Инструмент «Выноска»: щёлкните одну или несколько деталей (Shift — добавить), затем место полки. Номер позиции ставится сам и меняется вместе со спецификацией.</li>
@@ -361,7 +361,8 @@ var VSB = (typeof window !== "undefined" ? (window.VSB = window.VSB || {}) : (gl
     { a: 270, key: "6", name: "↓ 270°" },
   ];
 
-  V.norm = (a) => ((a % 360) + 360) % 360;
+  // угол в [0; 360); округление до 1e-6 убирает хвосты вроде 340.70000000000005
+  V.norm = (a) => { const r = Math.round((((a % 360) + 360) % 360) * 1e6) / 1e6; return r >= 360 ? 0 : r; };
   V.snapAng = (a, step) => V.norm(Math.round(a / (step || 15)) * (step || 15));
   V.vec = (a) => [Math.cos(a * DEG), -Math.sin(a * DEG)];
   V.angOf = (x, y) => V.norm(Math.atan2(-y, x) / DEG);
@@ -838,8 +839,8 @@ var VSB = (typeof window !== "undefined" ? (window.VSB = window.VSB || {}) : (gl
       ].join("\n"),
     },
     {
-      id: "dots", name: "Пунктирная связь", cat: "Оформление", dirs: 1, L: 20, chain: true,
-      // длина любая: тянется мышью, конец прилипает к свободному концу трассы
+      id: "dots", name: "Пунктирная связь", cat: "Оформление", dirs: 1, L: 20, chain: true, free: true,
+      // длина и угол любые (free — без привязки к 15°): тянется мышью, конец прилипает к свободному концу трассы
       stretch: { ref: "", min: 0.5 },
       params: [],
       spec: { on: false },
@@ -2022,6 +2023,7 @@ var VSB = (typeof window !== "undefined" ? (window.VSB = window.VSB || {}) : (gl
         ${t.dirs === 2 ? field("L2 на листе, мм", `<input type="number" step="0.5" data-f="L2" value="${esc(t.L2 ?? 5)}">`) + field("Начало ветки", `<input type="text" data-f="pivot" value="${esc(t.pivot || "L*u")}" title="Точка, от которой отсчитывается второе направление">`) : ""}
         ${field("Направление, °", `<input type="number" step="15" data-f="dir" value="${esc(t.dir ?? "")}" placeholder="как у трассы">`)}
         <label class="chk"><input type="checkbox" data-f="chain"${t.chain ? " checked" : ""}> рисовать цепочкой (как звенья трассы)</label>
+        <label class="chk"><input type="checkbox" data-f="free"${t.free ? " checked" : ""}> произвольный угол (без привязки к 15°)</label>
         <label class="chk"><input type="checkbox" data-f="stretch.on"${t.stretch ? " checked" : ""}> длина тянется мышью (метка коротких узлов)</label>
         ${t.stretch ? `<div class="stretch-row">
           ${field("от длины шаблона", `<select data-f="stretch.ref"><option value=""${absMode(t) ? " selected" : ""}>— любая, в мм листа</option>${Object.values(V.lib).filter((x) => +x.L > 0 && !x.stretch).map((x) => `<option value="${esc(x.id)}"${!absMode(t) && (t.stretch.ref || "duct") === x.id ? " selected" : ""}>${esc(x.name)} · ${esc(x.L)} мм</option>`).join("")}</select>`)}
@@ -2118,6 +2120,7 @@ var VSB = (typeof window !== "undefined" ? (window.VSB = window.VSB || {}) : (gl
     for (const el of $("#tlForm").querySelectorAll("[data-p]")) t.params[+el.dataset.p][el.dataset.pk] = el.value;
     if (t.dirs !== 2) { delete t.L2; delete t.pivot; }
     if (t.dir === undefined) delete t.dir;
+    if (!t.free) delete t.free;
     if (!t.origin || String(t.origin).trim() === "" || String(t.origin).trim() === "0") delete t.origin;
   }
 
@@ -2468,7 +2471,7 @@ var VSB = (typeof window !== "undefined" ? (window.VSB = window.VSB || {}) : (gl
       if (ui.phase === 1) {
         const r = V.stretchRange(t);
         h = r && r.abs
-          ? "Ведите мышь: направление и длина — любая. Поднесите к зелёному кружку, чтобы пунктир дошёл до конца трассы. Щелчок — поставить, Esc — отмена"
+          ? `Ведите мышь: длина любая, угол ${t.free ? "любой (Shift — привязка к 15°)" : "через 15° (Shift — любой)"}. Поднесите к зелёному кружку, чтобы пунктир дошёл до конца трассы. Щелчок — поставить, Esc — отмена`
           : r
           ? `Ведите мышь: направление и длина звена — от ${f3(r.min)} до ${f3(r.max)} мм (${pct(r.min / r.base)}–${pct(r.max / r.base)}% стандартного). Щелчок — поставить и продолжить, Shift — без привязки угла, Esc — закончить цепочку`
           : "Ведите мышь: направление звена (длина — из шаблона). Щелчок — поставить и продолжить, Shift — без привязки угла, Esc — закончить цепочку";
@@ -2663,7 +2666,7 @@ var VSB = (typeof window !== "undefined" ? (window.VSB = window.VSB || {}) : (gl
       ${t.spec && t.spec.on ? qtyHtml(it) + `<label class="chk"><input type="checkbox" data-nospec${it.nospec ? " checked" : ""}> не включать в спецификацию</label>` : ""}
       ${posHtml([it])}
       <h4>На схеме</h4>
-      ${field("Направление, °", inp(`type="number" step="15" data-el="dir" value="${f3(it.dir)}"`))}
+      ${field("Направление, °", inp(`type="number" step="${t.free ? "any" : 15}" data-el="dir" value="${f3(it.dir)}"`))}
       ${presets("dir")}
       ${t.dirs === 2 ? field(t.id === "elbow" ? "После поворота, °" : "Ответвление, °", inp(`type="number" step="15" data-el="dir2" value="${f3(it.dir2)}"`)) + presets("dir2") : ""}
       ${t.stretch ? stretchHtml(it, t) : `${t.L > 0 ? `<p class="note">Длина на листе — из шаблона: ${f3(t.L)} мм${t.dirs === 2 ? `, ветка ${f3(t.L2 || 0)} мм` : ""}. Другая длина — другой шаблон (кнопка ниже).</p>` : ""}
@@ -2803,7 +2806,7 @@ var VSB = (typeof window !== "undefined" ? (window.VSB = window.VSB || {}) : (gl
       const len = Math.hypot(v[0], v[1]);
       // мышь задаёт только направление звена, длина — из шаблона
       let d = ui.dir;
-      if (len > 1.2) d = shift ? V.norm(Math.round(V.angOf(v[0], v[1]))) : V.snapAng(V.angOf(v[0], v[1]), 15);
+      if (len > 1.2) d = angleOf(t, v, shift);
       ui.endSnap = null;
       // растягиваемое звено (пунктирная связь): конец прилипает к свободному концу трассы, если длина позволяет
       if (t.stretch) {
@@ -2867,6 +2870,14 @@ var VSB = (typeof window !== "undefined" ? (window.VSB = window.VSB || {}) : (gl
       placeMove(p, shift);
     }
     hint();
+  }
+  // Угол по мыши: прилипает к 15°, у шаблонов с произвольным углом (free, пунктирная связь) — любой с шагом 0,1°.
+  // Shift меняет поведение на противоположное.
+  function angleOf(t, v, shift) {
+    const a = V.angOf(v[0], v[1]);
+    if (shift === !!t.free) return V.snapAng(a, 15);
+    const r = Math.round(V.norm(a) * 10) / 10;
+    return r >= 360 ? 0 : r;
   }
   // сечение конца, к которому ставится деталь; своё сечение, заданное справа на время постановки, главнее
   function inheritFrom(el, from) {
@@ -3022,7 +3033,7 @@ var VSB = (typeof window !== "undefined" ? (window.VSB = window.VSB || {}) : (gl
         const base = d.h === "end" ? V.localPoint(it, t, "0") : pivotOf(it, t);
         const v = [p[0] - base[0], p[1] - base[1]];
         if (Math.hypot(v[0], v[1]) > 0.8) {
-          const a = e.shiftKey ? V.norm(Math.round(V.angOf(v[0], v[1]))) : V.snapAng(V.angOf(v[0], v[1]), 15);
+          const a = d.h === "end" ? angleOf(t, v, e.shiftKey) : e.shiftKey ? V.norm(Math.round(V.angOf(v[0], v[1]))) : V.snapAng(V.angOf(v[0], v[1]), 15);
           if (d.h === "end") {
             it.dir = a;
             // у растягиваемого звена ручка меняет и длину (в пределах шаблона)

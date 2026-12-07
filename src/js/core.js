@@ -23,7 +23,8 @@ var VSB = (typeof window !== "undefined" ? (window.VSB = window.VSB || {}) : (gl
     { a: 270, key: "6", name: "↓ 270°" },
   ];
 
-  V.norm = (a) => ((a % 360) + 360) % 360;
+  // угол в [0; 360); округление до 1e-6 убирает хвосты вроде 340.70000000000005
+  V.norm = (a) => { const r = Math.round((((a % 360) + 360) % 360) * 1e6) / 1e6; return r >= 360 ? 0 : r; };
   V.snapAng = (a, step) => V.norm(Math.round(a / (step || 15)) * (step || 15));
   V.vec = (a) => [Math.cos(a * DEG), -Math.sin(a * DEG)];
   V.angOf = (x, y) => V.norm(Math.atan2(-y, x) / DEG);

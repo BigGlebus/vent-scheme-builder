@@ -427,6 +427,24 @@ const dotsSt = await page.evaluate(() => { const d = VSB.sheet().items.filter((i
 await page.keyboard.press("Escape");
 const dotsBusy = await page.evaluate(() => VSB.ports(VSB.sheet()).filter((p) => p.el.tpl === "dots").every((p) => p.busy));
 ok(dotsSt[0] === 1 && dotsSt[1] === 33 && dotsSt[2] === 0 && dotsBusy, `пунктир дотянулся до начала второго участка: ${dotsSt[1]} мм, оба конца состыкованы, цепочка закончилась`);
+// пунктир под произвольным углом (без привязки к 15°); у звена угол по-прежнему прилипает
+await page.click('#palList [data-tpl="dots"]');
+await click(40, 200); await move(60, 207); await click(60, 207);
+await page.keyboard.press("Escape"); await page.keyboard.press("Escape");
+const freeDots = await page.evaluate(() => { const d = VSB.sheet().items.filter((i) => i.tpl === "dots").pop(); return [d.dir, d.L]; });
+const expA = Math.round((360 - Math.atan2(7, 20) * 180 / Math.PI) * 10) / 10;
+// ручка на конце тоже крутит пунктир на любой угол
+await click(50, 203.5);
+await page.waitForSelector('#cv [data-handle="end"]');
+const hb2 = await page.$eval('#cv [data-handle="end"]', (h) => { const r = h.getBoundingClientRect(); return [r.x + r.width / 2, r.y + r.height / 2]; });
+const to2 = await at(58, 190);
+await page.mouse.move(hb2[0], hb2[1]); await page.mouse.down(); await page.mouse.move(to2[0], to2[1], { steps: 6 }); await page.mouse.up();
+const freeDots2 = await page.evaluate(() => { const d = VSB.findItem([...VSB.ui.sel][0]); return [d.tpl, d.dir, d.L]; });
+const expA2 = Math.round((Math.atan2(10, 18) * 180 / Math.PI) * 10) / 10;
+ok(Math.abs(freeDots[0] - expA) < 0.15 && freeDots[0] % 15 !== 0 && freeDots[1] === 21 && freeDots2[0] === "dots" && Math.abs(freeDots2[1] - expA2) < 0.15 && freeDots2[2] === 20.5,
+  `пунктир под любым углом: ${freeDots[0]}° (${freeDots[1]} мм), ручкой — ${freeDots2[1]}° (${freeDots2[2]} мм)`);
+await page.keyboard.press("Escape");
+
 // количество у детали
 await page.keyboard.press("Escape");
 const typical = await page.evaluate(() => VSB.sheet().items.find((i) => i.tpl === "duct" && Math.round(i.y) === 160 && Math.round(i.x) === 40).id);

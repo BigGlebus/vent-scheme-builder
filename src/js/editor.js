@@ -157,7 +157,7 @@
       if (ui.phase === 1) {
         const r = V.stretchRange(t);
         h = r && r.abs
-          ? "Ведите мышь: направление и длина — любая. Поднесите к зелёному кружку, чтобы пунктир дошёл до конца трассы. Щелчок — поставить, Esc — отмена"
+          ? `Ведите мышь: длина любая, угол ${t.free ? "любой (Shift — привязка к 15°)" : "через 15° (Shift — любой)"}. Поднесите к зелёному кружку, чтобы пунктир дошёл до конца трассы. Щелчок — поставить, Esc — отмена`
           : r
           ? `Ведите мышь: направление и длина звена — от ${f3(r.min)} до ${f3(r.max)} мм (${pct(r.min / r.base)}–${pct(r.max / r.base)}% стандартного). Щелчок — поставить и продолжить, Shift — без привязки угла, Esc — закончить цепочку`
           : "Ведите мышь: направление звена (длина — из шаблона). Щелчок — поставить и продолжить, Shift — без привязки угла, Esc — закончить цепочку";
@@ -352,7 +352,7 @@
       ${t.spec && t.spec.on ? qtyHtml(it) + `<label class="chk"><input type="checkbox" data-nospec${it.nospec ? " checked" : ""}> не включать в спецификацию</label>` : ""}
       ${posHtml([it])}
       <h4>На схеме</h4>
-      ${field("Направление, °", inp(`type="number" step="15" data-el="dir" value="${f3(it.dir)}"`))}
+      ${field("Направление, °", inp(`type="number" step="${t.free ? "any" : 15}" data-el="dir" value="${f3(it.dir)}"`))}
       ${presets("dir")}
       ${t.dirs === 2 ? field(t.id === "elbow" ? "После поворота, °" : "Ответвление, °", inp(`type="number" step="15" data-el="dir2" value="${f3(it.dir2)}"`)) + presets("dir2") : ""}
       ${t.stretch ? stretchHtml(it, t) : `${t.L > 0 ? `<p class="note">Длина на листе — из шаблона: ${f3(t.L)} мм${t.dirs === 2 ? `, ветка ${f3(t.L2 || 0)} мм` : ""}. Другая длина — другой шаблон (кнопка ниже).</p>` : ""}
@@ -492,7 +492,7 @@
       const len = Math.hypot(v[0], v[1]);
       // мышь задаёт только направление звена, длина — из шаблона
       let d = ui.dir;
-      if (len > 1.2) d = shift ? V.norm(Math.round(V.angOf(v[0], v[1]))) : V.snapAng(V.angOf(v[0], v[1]), 15);
+      if (len > 1.2) d = angleOf(t, v, shift);
       ui.endSnap = null;
       // растягиваемое звено (пунктирная связь): конец прилипает к свободному концу трассы, если длина позволяет
       if (t.stretch) {
@@ -556,6 +556,14 @@
       placeMove(p, shift);
     }
     hint();
+  }
+  // Угол по мыши: прилипает к 15°, у шаблонов с произвольным углом (free, пунктирная связь) — любой с шагом 0,1°.
+  // Shift меняет поведение на противоположное.
+  function angleOf(t, v, shift) {
+    const a = V.angOf(v[0], v[1]);
+    if (shift === !!t.free) return V.snapAng(a, 15);
+    const r = Math.round(V.norm(a) * 10) / 10;
+    return r >= 360 ? 0 : r;
   }
   // сечение конца, к которому ставится деталь; своё сечение, заданное справа на время постановки, главнее
   function inheritFrom(el, from) {
@@ -711,7 +719,7 @@
         const base = d.h === "end" ? V.localPoint(it, t, "0") : pivotOf(it, t);
         const v = [p[0] - base[0], p[1] - base[1]];
         if (Math.hypot(v[0], v[1]) > 0.8) {
-          const a = e.shiftKey ? V.norm(Math.round(V.angOf(v[0], v[1]))) : V.snapAng(V.angOf(v[0], v[1]), 15);
+          const a = d.h === "end" ? angleOf(t, v, e.shiftKey) : e.shiftKey ? V.norm(Math.round(V.angOf(v[0], v[1]))) : V.snapAng(V.angOf(v[0], v[1]), 15);
           if (d.h === "end") {
             it.dir = a;
             // у растягиваемого звена ручка меняет и длину (в пределах шаблона)

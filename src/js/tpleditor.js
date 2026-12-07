@@ -58,6 +58,7 @@
         ${t.dirs === 2 ? field("L2 на листе, мм", `<input type="number" step="0.5" data-f="L2" value="${esc(t.L2 ?? 5)}">`) + field("Начало ветки", `<input type="text" data-f="pivot" value="${esc(t.pivot || "L*u")}" title="Точка, от которой отсчитывается второе направление">`) : ""}
         ${field("Направление, °", `<input type="number" step="15" data-f="dir" value="${esc(t.dir ?? "")}" placeholder="как у трассы">`)}
         <label class="chk"><input type="checkbox" data-f="chain"${t.chain ? " checked" : ""}> рисовать цепочкой (как звенья трассы)</label>
+        <label class="chk"><input type="checkbox" data-f="free"${t.free ? " checked" : ""}> произвольный угол (без привязки к 15°)</label>
         <label class="chk"><input type="checkbox" data-f="stretch.on"${t.stretch ? " checked" : ""}> длина тянется мышью (метка коротких узлов)</label>
         ${t.stretch ? `<div class="stretch-row">
           ${field("от длины шаблона", `<select data-f="stretch.ref"><option value=""${absMode(t) ? " selected" : ""}>— любая, в мм листа</option>${Object.values(V.lib).filter((x) => +x.L > 0 && !x.stretch).map((x) => `<option value="${esc(x.id)}"${!absMode(t) && (t.stretch.ref || "duct") === x.id ? " selected" : ""}>${esc(x.name)} · ${esc(x.L)} мм</option>`).join("")}</select>`)}
@@ -154,6 +155,7 @@
     for (const el of $("#tlForm").querySelectorAll("[data-p]")) t.params[+el.dataset.p][el.dataset.pk] = el.value;
     if (t.dirs !== 2) { delete t.L2; delete t.pivot; }
     if (t.dir === undefined) delete t.dir;
+    if (!t.free) delete t.free;
     if (!t.origin || String(t.origin).trim() === "" || String(t.origin).trim() === "0") delete t.origin;
   }
 
